@@ -70,14 +70,22 @@ export function registerTools (server, deps) {
   }
 }
 
+const ACCESS = {
+  full: 'full access',
+  editor: 'editor: no project settings',
+  viewer: 'viewer: read only'
+}
+
 function projectNames (projects) {
-  return projects.map(project => `"${project.name}" (${project.projectId})`).join(', ')
+  return projects.map(project => `"${project.name}" (${project.projectId}, ${ACCESS[project.access] ?? ACCESS.full})`).join(', ')
 }
 
 export function hostedInstructions (projects) {
   return `Connected bluefox.email projects: ${projectNames(projects)}. Every reply starts with the project it ran in. ` +
     'Always tell the user which project you are working in. Keep using the same project until the user asks to switch, ' +
-    'and when they do, say clearly that you are now working in the other project. Never change project on your own.'
+    'and when they do, say clearly that you are now working in the other project. Never change project on your own. ' +
+    'Each project shows the user\'s access: do not try changes in a read-only project or settings in an editor project. ' +
+    'If bluefox.email refuses an action, tell the user the reason it gives.'
 }
 
 export function registerHostedTools (server, projects) {
@@ -98,7 +106,7 @@ export function registerHostedTools (server, projects) {
       try {
         result = await toolSets[projects.indexOf(selected)][index].handler(withoutHostedParams(args), extra)
       } catch (err) {
-        result = toToolResult(err.name === 'AUTHORIZATION_ERROR' ? new ResolveError(`No access to "${selected.name}": it was disconnected, or your role in this project doesn't allow this action.`) : err)
+        result = toToolResult(err.name === 'AUTHORIZATION_ERROR' ? new ResolveError(`No access to "${selected.name}": ${err.message}`) : err)
       }
       return { ...result, content: [{ type: 'text', text: `Project: "${selected.name}" (${selected.projectId})` }, ...result.content] }
     })

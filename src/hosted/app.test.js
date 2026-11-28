@@ -11,7 +11,7 @@ let base
 let server
 
 function mcpToken (connectionId) {
-  return `header.${Buffer.from(JSON.stringify({ type: 'mcp', connectionId, projects: [{ _id: PROJECT_ID, name: 'Shop' }] })).toString('base64url')}.signature`
+  return `header.${Buffer.from(JSON.stringify({ type: 'mcp', connectionId, projects: [{ _id: PROJECT_ID, name: 'Shop', access: 'full' }] })).toString('base64url')}.signature`
 }
 
 function apiResponse (status, json) {
@@ -28,7 +28,7 @@ beforeAll(async () => {
       return apiResponse(200, { result: { token: mcpToken('connection1') } })
     }
     if (options.headers.Authorization === `Bearer ${mcpToken('removed')}`) {
-      return apiResponse(403, { error: { name: 'AUTHORIZATION_ERROR', message: 'Permission denied.' } })
+      return apiResponse(403, { error: { name: 'AUTHORIZATION_ERROR', message: 'This AI tool was disconnected from this project. Connect it again from the AI tool.' } })
     }
     return apiResponse(200, { result: { _id: PROJECT_ID, name: 'Shop' } })
   })
@@ -120,13 +120,13 @@ describe('hosted MCP app', () => {
     expect(init.status).toBe(200)
     const { result: initResult } = await init.json()
     expect(initResult.serverInfo.name).toBe('bluefox.email-mcp')
-    expect(initResult.instructions).toContain(`Connected bluefox.email projects: "Shop" (${PROJECT_ID}).`)
+    expect(initResult.instructions).toContain(`Connected bluefox.email projects: "Shop" (${PROJECT_ID}, full access).`)
 
     const list = await mcpRequest(token.access_token, { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })
     const { result } = await list.json()
     const gallery = result.tools.find(tool => tool.name === 'manage_gallery')
     expect(gallery.inputSchema.properties.imagePath).toBeUndefined()
-    expect(gallery.inputSchema.properties.project.description).toBe(`The only connected project is "Shop" (${PROJECT_ID}).`)
+    expect(gallery.inputSchema.properties.project.description).toBe(`The only connected project is "Shop" (${PROJECT_ID}, full access).`)
     expect(gallery.inputSchema.required || []).not.toContain('project')
   })
 
@@ -137,7 +137,7 @@ describe('hosted MCP app', () => {
     expect(res.status).toBe(200)
     expect(result.isError).toBe(true)
     expect(result.content[0].text).toBe(`Project: "Shop" (${PROJECT_ID})`)
-    expect(result.content[1].text).toBe('No access to "Shop": it was disconnected, or your role in this project doesn\'t allow this action.')
+    expect(result.content[1].text).toBe('No access to "Shop": This AI tool was disconnected from this project. Connect it again from the AI tool.')
   })
 
   test('answers 401 for a token that is not an mcp token', async () => {

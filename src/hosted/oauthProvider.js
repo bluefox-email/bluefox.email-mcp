@@ -89,7 +89,7 @@ export function createOAuthProvider ({ sealer, baseUrl, appUrl }) {
     if (!data) {
       throw new InvalidTokenError('Invalid access token')
     }
-    const projects = data.projects.map(project => ({ projectId: project._id, name: project.name }))
+    const projects = data.projects.map(project => ({ projectId: project._id, name: project.name, access: project.access }))
     return {
       token,
       clientId: 'bluefox.email',

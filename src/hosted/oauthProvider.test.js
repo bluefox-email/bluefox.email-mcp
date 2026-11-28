@@ -11,7 +11,7 @@ function mcpToken (payload) {
   return `header.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.signature`
 }
 
-const TOKEN = mcpToken({ type: 'mcp', projects: [{ _id: PROJECT_ID, name: 'Shop' }, { _id: OTHER_PROJECT_ID, name: 'Blog' }] })
+const TOKEN = mcpToken({ type: 'mcp', projects: [{ _id: PROJECT_ID, name: 'Shop', access: 'full' }, { _id: OTHER_PROJECT_ID, name: 'Blog', access: 'viewer' }] })
 
 function setup () {
   const sealer = createSealer('secret')
@@ -184,7 +184,7 @@ describe('codes and tokens', () => {
     const info = await provider.verifyAccessToken(TOKEN)
 
     expect(fetchSpy).not.toHaveBeenCalled()
-    expect(info).toMatchObject({ token: TOKEN, scopes: [], extra: { token: TOKEN, projects: [{ projectId: PROJECT_ID, name: 'Shop' }, { projectId: OTHER_PROJECT_ID, name: 'Blog' }] } })
+    expect(info).toMatchObject({ token: TOKEN, scopes: [], extra: { token: TOKEN, projects: [{ projectId: PROJECT_ID, name: 'Shop', access: 'full' }, { projectId: OTHER_PROJECT_ID, name: 'Blog', access: 'viewer' }] } })
     expect(info.expiresAt).toBeGreaterThan(Date.now() / 1000)
   })
 

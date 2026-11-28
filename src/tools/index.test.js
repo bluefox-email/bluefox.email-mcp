@@ -109,7 +109,7 @@ describe('MCP server in hosted mode', () => {
 
     const projects = ['proj1', 'proj2'].map((projectId, index) => {
       const bluefoxClient = createBluefoxClient({ baseUrl: 'https://api.bluefox.email', projectId, apiKey: `key${index + 1}` })
-      return { projectId, name: index ? 'Blog' : 'Shop', deps: { client: bluefoxClient, ...createResolveId(bluefoxClient) } }
+      return { projectId, name: index ? 'Blog' : 'Shop', access: index ? 'viewer' : undefined, deps: { client: bluefoxClient, ...createResolveId(bluefoxClient) } }
     })
     const server = new McpServer({ name: 'bluefox.email-mcp-test', version: '0.0.1' })
     registerHostedTools(server, projects)
@@ -154,7 +154,7 @@ describe('MCP server in hosted mode', () => {
 
   test('requires the project on every tool when several are connected', async () => {
     const { tools } = await client.listTools()
-    expect(tools[0].inputSchema.properties.project.description).toContain('"Shop" (proj1), "Blog" (proj2)')
+    expect(tools[0].inputSchema.properties.project.description).toContain('"Shop" (proj1, full access), "Blog" (proj2, viewer: read only)')
     expect(tools[0].inputSchema.required).toContain('project')
 
     const result = await client.callTool({ name: 'create_campaign', arguments: { name: 'Summer Sale', subject: 'Big discounts', body: 'Hello', subscriberListId: 'list123' } })
@@ -176,7 +176,7 @@ describe('MCP server in hosted mode', () => {
   test('answers an unknown project and API failures as tool errors', async () => {
     const unknown = await client.callTool({ name: 'get_contact', arguments: { email: 'a@b.com', project: 'Nope' } })
     expect(unknown.isError).toBe(true)
-    expect(unknown.content[0].text).toBe('No connected project "Nope". Connected projects: "Shop" (proj1), "Blog" (proj2).')
+    expect(unknown.content[0].text).toBe('No connected project "Nope". Connected projects: "Shop" (proj1, full access), "Blog" (proj2, viewer: read only).')
 
     const failed = await client.callTool({ name: 'get_contact', arguments: { email: 'missing', project: 'Shop' } })
     expect(failed.isError).toBe(true)
