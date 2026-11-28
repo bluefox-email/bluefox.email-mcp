@@ -9,6 +9,18 @@ It runs on your own computer (not hosted anywhere), and only talks to `bluefox.e
 It's published on npm as [`@bluefox-email/mcp`](https://www.npmjs.com/package/@bluefox-email/mcp), so your AI agent
 can run it with `npx` and you don't need to install anything first.
 
+## Remote (nothing to install)
+
+The same tools are also available at `https://mcp.bluefox.email/mcp`. Add that URL to your AI tool:
+
+- **claude.ai:** Settings › Connectors › Add custom connector, then paste the URL.
+- **ChatGPT:** Plugins › + › Add custom MCP server, paste the URL and choose OAuth.
+- **Claude Code:** `claude mcp add --transport http bluefox-email https://mcp.bluefox.email/mcp`
+
+Your AI tool then opens bluefox.email: log in, pick your projects and click Allow. It gets the same access as your
+role in each project. Connected tools are listed under Remote MCP connections in each project's AI Agents & MCP settings,
+where you can remove them.
+
 ## What it can do
 
 Once connected, you can just ask your AI agent things like:
@@ -101,11 +113,9 @@ codex mcp add bluefox-email \
 
 **Windows:** replace the last line with `-- cmd /c npx -y @bluefox-email/mcp@latest` (see the Windows note above).
 
-**ChatGPT (the web/app chat product)**: as of now, ChatGPT's MCP support (Settings > Connectors) expects a server
-reachable at a URL, not a local command - so this local server can't be connected from ChatGPT directly. This is
-separate from **Codex CLI** above, which does support local stdio servers. If you want AI-agent access to
-bluefox.email from the ChatGPT web app specifically, use the REST API + OpenAPI spec instead (see your Project
-Settings > Integrations page in the app).
+**ChatGPT (the web/app chat product)**: ChatGPT only connects to servers reachable at a URL, not a local command, so
+use the [remote server](#remote-nothing-to-install) instead. This is separate from **Codex CLI** above, which does
+support local stdio servers.
 
 Once connected, start a new chat and ask it to do something with your bluefox.email project.
 
