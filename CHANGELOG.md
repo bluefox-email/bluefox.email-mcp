@@ -12,8 +12,16 @@ or making a param required, is a breaking change.
 ### Added
 - Hosted mode (`npm run start:http`, `src/http.js`): the same tools over Streamable HTTP at `/mcp`, for remote connectors in claude.ai, ChatGPT, Claude Code and Cursor. Users connect with OAuth: they log in to the bluefox.email app, pick one or more projects and click Allow. The API creates a remote MCP connection on each project and returns one `mcp` token that works only on the public project routes and follows the user's current role (client viewers can only read, client editors can't change project settings). Every tool takes a `project` (name or ID), required when more than one project is connected, and every reply starts with `Project: "<name>" (<id>)`. Removing the connection from a project (API keys settings in the app) disconnects that project.
 
+- `get_email`, `manage_templates` (get), `manage_automation_email_content` (get): `includeChamaileonJson` returns the visual editor JSON in the reply, so hosted mode can read it too.
+
 ### Changed
-- In hosted mode, `imagePath`, `imageUrl`, `chamaileonJsonPath` and `chamaileonJsonOutputPath` are not offered (use `imageBase64` and `chamaileonJson`), and `export_contacts`, `export_domain_dns` and `get_signup_form_embed_html` return the content in the reply instead of saving a file. The local (stdio) server is unchanged.
+- In hosted mode, `imagePath`, `chamaileonJsonPath` and `chamaileonJsonOutputPath` are not offered (use `imageBase64`/`imageUrl` and `chamaileonJson`), and `export_contacts`, `export_domain_dns` and `get_signup_form_embed_html` return the content in the reply instead of saving a file. The local (stdio) server is unchanged.
+- In hosted mode, `manage_gallery` `upload_image` fetches `imageUrl` only from public addresses (private, loopback and link-local addresses are refused, also after a redirect), up to 20 MB.
+- `set_byo_aws_config` checks the given credentials, region, limit and sender identities against SES first and saves nothing if the check fails.
+- `bulk_update_contacts` `subscribe_to_list` only subscribes existing contacts. An email with no contact is reported as failed instead of being created.
+
+### Fixed
+- `manage_automation_exit_criteria` and `manage_automation_node`: `has-tag`/`does-not-have-tag` now send `property: "tags"`, so the condition can match.
 
 ## [0.4.0] - 2026-11-05
 

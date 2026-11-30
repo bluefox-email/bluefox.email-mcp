@@ -30,7 +30,7 @@ export function formatEmailDetail (type, detail, stats) {
   if (typeof detail.document === 'string') {
     lines.push(`Body:\n${detail.document}`)
   } else if (detail.document) {
-    lines.push('Body: visual editor (Chamaileon) document - not shown as text. Save it as a JSON file with chamaileonJsonOutputPath to edit it, or use the app editor.')
+    lines.push('Body: visual editor (Chamaileon) document - not shown as text. Pass includeChamaileonJson: true to get its JSON, or use the app editor.')
   }
   if (type === 'campaign') {
     lines.push(`Status: ${detail.status}${detail.scheduledTo ? `, scheduled for ${detail.scheduledTo} (time zone: ${detail.timeZone || 'UTC'})` : ''}`)
@@ -237,7 +237,7 @@ export function createEmailLifecycleTools ({ client, resolveId, resolveIdOptiona
           client.get(`${resourcePath}/${id}`),
           client.get(`${resourcePath}/${id}/stats`, buildStatsQuery(args))
         ])
-        const saved = await writeChamaileonDocument(detail.document, args.chamaileonJsonOutputPath)
+        const saved = await writeChamaileonDocument(detail.document, args)
         if (args.interval || args.metric) {
           return textResult(`"${detail.name}" (id ${detail._id}) - ${formatTimeline(stats)}${saved}`)
         }

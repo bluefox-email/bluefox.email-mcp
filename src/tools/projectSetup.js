@@ -32,7 +32,7 @@ export function createProjectSetupTools ({ client, hosted }) {
       name: 'set_byo_aws_config',
       config: {
         title: 'Set up bring-your-own AWS SES credentials',
-        description: 'Submits (or updates) this project\'s own AWS SES credentials - either an STS role ARN or a static access key/secret pair, never both. Setting status: "byoAwsSes" switches the project to send through these credentials instead of bluefox.email\'s shared sending infrastructure. Use check_aws_credentials to validate before relying on them. This is only for projects that want to run their own AWS account - most projects should use apply_for_production_access instead to raise limits on bluefox.email\'s shared infrastructure without managing AWS themselves.',
+        description: 'Submits (or updates) this project\'s own AWS SES credentials - either an STS role ARN or a static access key/secret pair, never both. Setting status: "byoAwsSes" switches the project to send through these credentials instead of bluefox.email\'s shared sending infrastructure. Any credentials, region, limit, or sender identities given are first checked against SES (same as check_aws_credentials), and nothing is saved if that check fails. This is only for projects that want to run their own AWS account - most projects should use apply_for_production_access instead to raise limits on bluefox.email\'s shared infrastructure without managing AWS themselves.',
         inputSchema: {
           roleArn: z.string().optional().describe('STS role ARN, from the CloudFormation setup - mutually exclusive with accessKeyId/secretAccessKey.'),
           accessKeyId: z.string().optional(),
@@ -50,6 +50,10 @@ export function createProjectSetupTools ({ client, hosted }) {
           if (args[field] !== undefined) {
             awsConfig[field] = args[field]
           }
+        }
+        const { removeAwsConfig, ...check } = awsConfig
+        if (Object.keys(check).length) {
+          await client.post('/aws-check', check)
         }
         const body = { awsConfig }
         if (args.activateByoAwsSes) {

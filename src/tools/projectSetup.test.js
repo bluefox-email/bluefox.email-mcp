@@ -25,9 +25,29 @@ describe('set_byo_aws_config', () => {
 
     const result = await setConfig.handler({ accessKeyId: 'a', secretAccessKey: 'b', region: 'us-east-1' })
 
+    expect(client.post).toHaveBeenCalledWith('/aws-check', { accessKeyId: 'a', secretAccessKey: 'b', region: 'us-east-1' })
     expect(client.patch).toHaveBeenCalledWith('', { awsConfig: { accessKeyId: 'a', secretAccessKey: 'b', region: 'us-east-1' } })
     expect(result.content[0].text).toContain('status: sandbox')
     expect(result.content[0].text).toContain('AKI...X')
+  })
+
+  test('saves nothing when the AWS check fails', async () => {
+    const { client, set_byo_aws_config: setConfig } = setup()
+    client.post.mockRejectedValue(new Error('The security token included in the request is invalid.'))
+
+    await expect(setConfig.handler({ accessKeyId: 'fake', secretAccessKey: 'fake', activateByoAwsSes: true }))
+      .rejects.toThrow('The security token included in the request is invalid.')
+    expect(client.patch).not.toHaveBeenCalled()
+  })
+
+  test('removing credentials skips the AWS check', async () => {
+    const { client, set_byo_aws_config: setConfig } = setup()
+    client.patch.mockResolvedValue({ name: 'Project', status: 'byoAwsSes', awsConfig: {} })
+
+    await setConfig.handler({ removeAwsConfig: 'accessKey' })
+
+    expect(client.post).not.toHaveBeenCalled()
+    expect(client.patch).toHaveBeenCalledWith('', { awsConfig: { removeAwsConfig: 'accessKey' } })
   })
 
   test('submits a per-identity region alongside name/email', async () => {

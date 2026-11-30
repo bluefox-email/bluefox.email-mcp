@@ -129,8 +129,9 @@ describe('MCP server in hosted mode', () => {
     const campaign = tools.find(tool => tool.name === 'create_campaign')
 
     expect(gallery.inputSchema.properties.imagePath).toBeUndefined()
-    expect(gallery.inputSchema.properties.imageUrl).toBeUndefined()
+    expect(gallery.inputSchema.properties.imageUrl).toBeDefined()
     expect(gallery.inputSchema.properties.imageBase64).toBeDefined()
+    expect(gallery.description).not.toContain('imagePath')
     expect(campaign.inputSchema.properties.chamaileonJsonPath).toBeUndefined()
     expect(campaign.inputSchema.properties.chamaileonJson).toBeDefined()
   })

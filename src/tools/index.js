@@ -52,7 +52,7 @@ export function collectTools (deps) {
   ]
 }
 
-const HOSTED_HIDDEN_PARAMS = ['imagePath', 'imageUrl', 'chamaileonJsonPath', 'chamaileonJsonOutputPath']
+const HOSTED_HIDDEN_PARAMS = ['imagePath', 'chamaileonJsonPath', 'chamaileonJsonOutputPath']
 
 function withoutHostedParams (values) {
   return Object.fromEntries(Object.entries(values).filter(([key]) => !HOSTED_HIDDEN_PARAMS.includes(key)))

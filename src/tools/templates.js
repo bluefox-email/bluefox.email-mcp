@@ -12,7 +12,7 @@ export function createTemplateTools ({ client, resolveIdOrRequired }) {
       name: 'manage_templates',
       config: {
         title: 'Manage templates',
-        description: 'Lists, inspects, duplicates, uploads, renames, or deletes templates from bluefox.email\'s visual (Chamaileon) editor. Create either duplicates an existing template\'s visual content under new metadata, or uploads a Chamaileon JSON (chamaileonJsonPath/chamaileonJson, subject then required); update can also replace the visual content with an uploaded Chamaileon JSON, and get can save it to a file with chamaileonJsonOutputPath. It cannot create a campaign/transactional/triggered email FROM a template - to put the same visual content on an email, pass the Chamaileon JSON to that email\'s create/update tool instead.',
+        description: 'Lists, inspects, duplicates, uploads, renames, or deletes templates from bluefox.email\'s visual (Chamaileon) editor. Create either duplicates an existing template\'s visual content under new metadata, or uploads a Chamaileon JSON (chamaileonJsonPath/chamaileonJson, subject then required); update can also replace the visual content with an uploaded Chamaileon JSON, and get can return it with includeChamaileonJson. It cannot create a campaign/transactional/triggered email FROM a template - to put the same visual content on an email, pass the Chamaileon JSON to that email\'s create/update tool instead.',
         inputSchema: {
           action: z.enum(['list', 'get', 'create', 'update', 'delete']),
           templateId: z.string().optional(),
@@ -74,7 +74,7 @@ export function createTemplateTools ({ client, resolveIdOrRequired }) {
 
         if (args.action === 'get') {
           const template = await client.get(`/templates/${id}`)
-          return textResult(formatTemplateDetail(template) + await writeChamaileonDocument(template.document, args.chamaileonJsonOutputPath))
+          return textResult(formatTemplateDetail(template) + await writeChamaileonDocument(template.document, args))
         }
 
         if (args.action === 'update') {
