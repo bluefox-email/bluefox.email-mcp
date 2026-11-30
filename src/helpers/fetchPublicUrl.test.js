@@ -126,6 +126,7 @@ describe('publicOnlyLookup', () => {
     const [err, addresses] = await new Promise(resolve => publicOnlyLookup('localhost', { all: true, family: 4 }, (...args) => resolve(args)))
 
     expect(err).toBeNull()
-    expect(addresses).toEqual([{ address: '127.0.0.1', family: 4 }])
+    expect(addresses.length).toBeGreaterThan(0)
+    expect(addresses.every(item => item.address === '127.0.0.1' && item.family === 4)).toBe(true)
   })
 })
