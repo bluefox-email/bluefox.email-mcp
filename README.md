@@ -21,6 +21,15 @@ Your AI tool then opens bluefox.email: log in, pick your projects and click Allo
 role in each project. Connected tools are listed under Remote MCP connections in each project's AI Agents & MCP settings,
 where you can remove them.
 
+Differences from the local server:
+
+- Every tool takes a `project` (name or ID). It is required when more than one project is connected, and every reply
+  starts with the project it ran in.
+- Options that read or write files on your computer are not offered: `imagePath`, `chamaileonJsonPath` and
+  `chamaileonJsonOutputPath`. `imageUrl` is not offered either. Use `imageBase64` and `chamaileonJson` instead.
+- `export_contacts`, `export_domain_dns` and `get_signup_form_embed_html` return the content in the reply instead of
+  saving a file.
+
 ## What it can do
 
 Once connected, you can just ask your AI agent things like:
