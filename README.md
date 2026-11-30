@@ -14,7 +14,7 @@ can run it with `npx` and you don't need to install anything first.
 The same tools are also available at `https://mcp.bluefox.email/mcp`. Add that URL to your AI tool:
 
 - **claude.ai:** Settings › Connectors › Add custom connector, then paste the URL.
-- **ChatGPT:** Plugins › + › Add custom MCP server, paste the URL and choose OAuth.
+- **ChatGPT:** Plugins › Add › Add custom MCP server, paste the URL and choose OAuth.
 - **Claude Code:** `claude mcp add --transport http bluefox-email https://mcp.bluefox.email/mcp`
 
 Your AI tool then opens bluefox.email: log in, pick your projects and click Allow. It gets the same access as your
