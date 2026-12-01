@@ -117,7 +117,7 @@ describe('send_triggered_email', () => {
       data: { firstName: 'Ada' },
       attachments: [{ filename: 'welcome.pdf', content: 'base64==' }]
     })
-    expect(result.content[0].text).toBe('Sent the triggered email to 2 recipient(s).')
+    expect(result.content[0].text).toBe('Queued the triggered email for 2 address(es). Only the ones that are active subscribers on the email\'s subscriber list receive it - any other address is skipped.')
   })
 
   test('sends to the whole subscriber list when no recipients are given', async () => {
@@ -128,7 +128,7 @@ describe('send_triggered_email', () => {
 
     expect(client.get).not.toHaveBeenCalled()
     expect(client.post).toHaveBeenCalledWith('/send-triggered', { triggeredId: 'trig123' })
-    expect(result.content[0].text).toBe('Sent the triggered email to its subscriber list.')
+    expect(result.content[0].text).toBe('Queued the triggered email for every active subscriber on its subscriber list.')
   })
 })
 

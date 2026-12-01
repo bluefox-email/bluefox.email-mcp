@@ -22,6 +22,10 @@ or making a param required, is a breaking change.
 
 ### Fixed
 - `manage_automation_exit_criteria` and `manage_automation_node`: `has-tag`/`does-not-have-tag` now send `property: "tags"`, so the condition can match.
+- `send_triggered_email`: the reply and the `recipients` description say that only active subscribers on the email's list receive it. Other addresses are skipped. Before, the reply said the email was sent to every given address.
+- Hosted mode: `upload_image` with `imageUrl` refused every public IPv4 address as private. Public links work now.
+- Hosted mode: the `export_contacts`, `export_domain_dns` and `get_signup_form_embed_html` descriptions no longer mention a local file.
+- `get_aws_config` / `check_aws_credentials`: on a project not using BYO-AWS, the reply no longer says the config is empty when a region or limit is set.
 
 ## [0.4.0] - 2026-11-05
 

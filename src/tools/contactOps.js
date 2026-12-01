@@ -164,8 +164,8 @@ export function createContactOpsTools ({ client, resolveIdOrRequired, hosted }) 
     {
       name: 'export_contacts',
       config: {
-        title: 'Export contacts to a CSV file',
-        description: 'Downloads every contact on the project to a local CSV file (email, name, tags, custom fields, subscriber lists, engagement dates, created/updated timestamps) and reports the saved path.',
+        title: 'Export contacts as CSV',
+        description: `Downloads every contact on the project as CSV (email, name, tags, custom fields, subscriber lists, engagement dates, created/updated timestamps)${hosted ? ' and returns it in the reply' : ' to a local file and reports the saved path'}.`,
         inputSchema: {}
       },
       handler: async () => {

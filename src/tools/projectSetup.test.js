@@ -184,7 +184,7 @@ describe('check_aws_credentials', () => {
     expect(client.get).toHaveBeenCalledWith('')
     expect(client.post).not.toHaveBeenCalled()
     expect(result.content[0].text).toBe(
-      'There\'s no AWS config stored to check. This project is not using BYO-AWS (status: sandbox) - it sends through bluefox.email\'s shared infrastructure, not its own AWS account. An empty config here is expected and is not something to set up by default. It has two independent options: use get_production_access_status / apply_for_production_access to check or raise its limits on the shared infrastructure, or use set_byo_aws_config to send through its own AWS account instead.'
+      'There\'s no AWS config stored to check. This project is not using BYO-AWS (status: sandbox) - it sends through bluefox.email\'s shared infrastructure, not its own AWS account. Any AWS settings shown here are not used until the project switches to BYO-AWS, and setting them up is not needed by default. It has two independent options: use get_production_access_status / apply_for_production_access to check or raise its limits on the shared infrastructure, or use set_byo_aws_config to send through its own AWS account instead.'
     )
   })
 

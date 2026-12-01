@@ -26,7 +26,7 @@ Differences from the local server:
 - Every tool takes a `project` (name or ID). It is required when more than one project is connected, and every reply
   starts with the project it ran in.
 - Options that read or write files on your computer are not offered: `imagePath`, `chamaileonJsonPath` and
-  `chamaileonJsonOutputPath`. `imageUrl` is not offered either. Use `imageBase64` and `chamaileonJson` instead.
+  `chamaileonJsonOutputPath`. Use `imageUrl` (public links only) or `imageBase64`, and `chamaileonJson` instead.
 - `export_contacts`, `export_domain_dns` and `get_signup_form_embed_html` return the content in the reply instead of
   saving a file.
 

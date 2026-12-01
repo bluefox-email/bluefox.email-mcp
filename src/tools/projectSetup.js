@@ -15,7 +15,7 @@ function formatNotByoAwsHint (project) {
   if (project.restricted) {
     return ` This project is restricted (${project.restrictedReason || 'reason not given'}) and cannot send through bluefox.email's shared infrastructure right now - production access would not lift this, since the restriction is on the shared infrastructure itself. The only way to resume sending is to switch to BYO-AWS with set_byo_aws_config.`
   }
-  return ` This project is not using BYO-AWS (status: ${project.status}) - it sends through bluefox.email's shared infrastructure, not its own AWS account. An empty config here is expected and is not something to set up by default. It has two independent options: use get_production_access_status / apply_for_production_access to check or raise its limits on the shared infrastructure, or use set_byo_aws_config to send through its own AWS account instead.`
+  return ` This project is not using BYO-AWS (status: ${project.status}) - it sends through bluefox.email's shared infrastructure, not its own AWS account. Any AWS settings shown here are not used until the project switches to BYO-AWS, and setting them up is not needed by default. It has two independent options: use get_production_access_status / apply_for_production_access to check or raise its limits on the shared infrastructure, or use set_byo_aws_config to send through its own AWS account instead.`
 }
 
 function formatAwsConfig (project) {
@@ -155,8 +155,8 @@ export function createProjectSetupTools ({ client, hosted }) {
     {
       name: 'export_domain_dns',
       config: {
-        title: 'Export a domain\'s DNS records to a CSV file',
-        description: 'Writes a domain\'s required DNS records (DKIM, SPF, DMARC, MX) to a local CSV file and reports the saved path - handy for handing to whoever manages DNS.',
+        title: 'Export a domain\'s DNS records as CSV',
+        description: `Exports a domain's required DNS records (DKIM, SPF, DMARC, MX) as CSV${hosted ? ' and returns it in the reply' : ' to a local file and reports the saved path'} - handy for handing to whoever manages DNS.`,
         inputSchema: {
           domainId: z.string().describe('Use manage_sending_setup (resource: domain, action: list) to find this.')
         }

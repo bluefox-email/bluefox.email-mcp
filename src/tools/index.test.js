@@ -136,6 +136,16 @@ describe('MCP server in hosted mode', () => {
     expect(campaign.inputSchema.properties.chamaileonJson).toBeDefined()
   })
 
+  test('describes the export tools as returning the content in the reply', async () => {
+    const { tools } = await client.listTools()
+
+    for (const name of ['export_contacts', 'export_domain_dns', 'get_signup_form_embed_html']) {
+      const tool = tools.find(item => item.name === name)
+      expect(tool.description).toContain('returns it in the reply')
+      expect(tool.description).not.toContain('local file')
+    }
+  })
+
   test('drops a hidden param passed anyway instead of reading the file', async () => {
     const result = await client.callTool({
       name: 'create_campaign',

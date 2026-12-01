@@ -1,6 +1,7 @@
 import { describe, expect, test, vi, beforeAll, afterAll, afterEach } from 'vitest'
 import http from 'http'
 import net from 'net'
+import dns from 'dns'
 import { fetchPublicUrl, publicOnlyLookup } from './fetchPublicUrl.js'
 
 let server
@@ -128,5 +129,18 @@ describe('publicOnlyLookup', () => {
     expect(err).toBeNull()
     expect(addresses.length).toBeGreaterThan(0)
     expect(addresses.every(item => item.address === '127.0.0.1' && item.family === 4)).toBe(true)
+  })
+
+  test('allows public addresses and blocks IPv4-mapped private ones', async () => {
+    vi.spyOn(dns, 'lookup').mockImplementation((hostname, options, callback) => callback(null, hostname === 'public.test'
+      ? [{ address: '142.250.185.68', family: 4 }, { address: '2a00:1450:4001:82a::2004', family: 6 }]
+      : [{ address: '::ffff:10.0.0.1', family: 6 }]))
+
+    const [err, addresses] = await new Promise(resolve => publicOnlyLookup('public.test', { all: true }, (...args) => resolve(args)))
+    const [mappedErr] = await new Promise(resolve => publicOnlyLookup('mapped.test', { all: true }, (...args) => resolve(args)))
+
+    expect(err).toBeNull()
+    expect(addresses).toHaveLength(2)
+    expect(mappedErr.message).toBe('mapped.test points to a private or internal address')
   })
 })
