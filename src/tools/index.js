@@ -63,6 +63,8 @@ function hostedText (text) {
     .replace('The same Chamaileon JSON document as chamaileonJsonPath, given inline as a JSON string. Prefer chamaileonJsonPath for a file - only use this when the JSON is not saved anywhere. ', 'A Chamaileon (visual editor) JSON document given inline as a JSON string - uploaded as the visual editor document, editable in the app\'s drag-and-drop editor. If the user has a Chamaileon JSON file, ask them to attach it in the chat and pass its contents here. ')
     .replace('Only use this when there is no URL or local path, e.g. an image pasted straight into the chat.', 'Use this when there is no public URL, e.g. an image the user attached in the chat - if the user has an image file, ask them to attach it.')
     .replaceAll('chamaileonJsonPath/chamaileonJson', 'chamaileonJson')
+    .replace('(chamaileonJsonPath or chamaileonJson, not both)', '(chamaileonJson)')
+    .replace('(chamaileonJsonPath or chamaileonJson)', '(chamaileonJson)')
 }
 
 function hostedInputSchema (values) {
@@ -119,7 +121,8 @@ export function registerHostedTools (server, projects) {
       } catch (err) {
         result = toToolResult(err.name === 'AUTHORIZATION_ERROR' ? new ResolveError(`No access to "${selected.name}": ${err.message}`) : err)
       }
-      return { ...result, content: [{ type: 'text', text: `Project: "${selected.name}" (${selected.projectId})` }, ...result.content] }
+      const content = result.content.map(item => ({ ...item, text: hostedText(item.text) }))
+      return { ...result, content: [{ type: 'text', text: `Project: "${selected.name}" (${selected.projectId})` }, ...content] }
     })
   })
 }

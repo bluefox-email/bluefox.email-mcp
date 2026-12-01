@@ -26,7 +26,7 @@ or making a param required, is a breaking change.
 - `send_triggered_email`: the reply and the `recipients` description say that only active subscribers on the email's list receive it. Other addresses are skipped. Before, the reply said the email was sent to every given address.
 - `get_aws_config` shows each sender identity's id, and `set_byo_aws_config` `senderIdentities` takes an optional `_id` to keep an existing identity. Before, updating identities on a project that already had some failed.
 - Hosted mode: `upload_image` with `imageUrl` refused every public IPv4 address as private. Public links work now.
-- Hosted mode: tool descriptions no longer point to `chamaileonJsonPath` or a local image path, which hosted mode doesn't offer. Instead they tell the agent to ask the user to attach the Chamaileon JSON or image file in the chat and pass its contents as `chamaileonJson` or `imageBase64`.
+- Hosted mode: tool descriptions and error messages no longer point to `chamaileonJsonPath` or a local image path, which hosted mode doesn't offer. Instead they tell the agent to ask the user to attach the Chamaileon JSON or image file in the chat and pass its contents as `chamaileonJson` or `imageBase64`.
 - Hosted mode: the `export_contacts`, `export_domain_dns` and `get_signup_form_embed_html` descriptions no longer mention a local file.
 - `get_aws_config` / `check_aws_credentials`: on a project not using BYO-AWS, the reply no longer says the config is empty when a region or limit is set.
 

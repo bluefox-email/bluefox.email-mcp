@@ -156,6 +156,13 @@ describe('MCP server in hosted mode', () => {
     }
   })
 
+  test('does not mention the hidden file params in an error', async () => {
+    const result = await client.callTool({ name: 'create_campaign', arguments: { name: 'Summer Sale', subject: 'Big discounts', subscriberListId: 'list123', project: 'Shop' } })
+
+    expect(result.isError).toBe(true)
+    expect(result.content[1].text).toBe('Provide the email content - either body (html/text) or a Chamaileon JSON (chamaileonJson).')
+  })
+
   test('drops a hidden param passed anyway instead of reading the file', async () => {
     const result = await client.callTool({
       name: 'create_campaign',
