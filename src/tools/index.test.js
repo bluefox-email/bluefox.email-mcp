@@ -136,6 +136,16 @@ describe('MCP server in hosted mode', () => {
     expect(campaign.inputSchema.properties.chamaileonJson).toBeDefined()
   })
 
+  test('does not mention the hidden file params in any description', async () => {
+    const { tools } = await client.listTools()
+
+    for (const tool of tools) {
+      expect(JSON.stringify(tool)).not.toMatch(/imagePath|chamaileonJsonPath|chamaileonJsonOutputPath/)
+    }
+    expect(tools.find(tool => tool.name === 'create_campaign').inputSchema.properties.chamaileonJson.description).toMatch(/^A Chamaileon \(visual editor\) JSON document given inline.*ask them to attach it in the chat/)
+    expect(tools.find(tool => tool.name === 'manage_gallery').inputSchema.properties.imageBase64.description).toContain('if the user has an image file, ask them to attach it')
+  })
+
   test('describes the export tools as returning the content in the reply', async () => {
     const { tools } = await client.listTools()
 

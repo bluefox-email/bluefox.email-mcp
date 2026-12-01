@@ -105,7 +105,7 @@ describe('get_aws_config', () => {
         accessKeyIdHint: 'AKI...X',
         region: 'us-east-1',
         limit: 14,
-        senderIdentities: [{ name: 'Support', email: 'support@example.com' }]
+        senderIdentities: [{ _id: 'identity1', name: 'Support', email: 'support@example.com' }]
       }
     })
 
@@ -113,7 +113,7 @@ describe('get_aws_config', () => {
 
     expect(client.get).toHaveBeenCalledWith('')
     expect(result.content[0].text).toContain('Region: us-east-1')
-    expect(result.content[0].text).toContain('Support <support@example.com>')
+    expect(result.content[0].text).toContain('Support <support@example.com> [id: identity1]')
   })
 
   test('reports none/no config when nothing is set yet, and offers both production access and BYO-AWS since the project is unrestricted', async () => {

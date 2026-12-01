@@ -58,6 +58,17 @@ function withoutHostedParams (values) {
   return Object.fromEntries(Object.entries(values).filter(([key]) => !HOSTED_HIDDEN_PARAMS.includes(key)))
 }
 
+function hostedText (text) {
+  return text
+    .replace('The same Chamaileon JSON document as chamaileonJsonPath, given inline as a JSON string. Prefer chamaileonJsonPath for a file - only use this when the JSON is not saved anywhere. ', 'A Chamaileon (visual editor) JSON document given inline as a JSON string - uploaded as the visual editor document, editable in the app\'s drag-and-drop editor. If the user has a Chamaileon JSON file, ask them to attach it in the chat and pass its contents here. ')
+    .replace('Only use this when there is no URL or local path, e.g. an image pasted straight into the chat.', 'Use this when there is no public URL, e.g. an image the user attached in the chat - if the user has an image file, ask them to attach it.')
+    .replaceAll('chamaileonJsonPath/chamaileonJson', 'chamaileonJson')
+}
+
+function hostedInputSchema (values) {
+  return Object.fromEntries(Object.entries(withoutHostedParams(values)).map(([key, schema]) => [key, schema.description ? schema.describe(hostedText(schema.description)) : schema]))
+}
+
 export function registerTools (server, deps) {
   for (const tool of collectTools(deps)) {
     server.registerTool(tool.name, tool.config, async (args, extra) => {
@@ -96,7 +107,7 @@ export function registerHostedTools (server, projects) {
     : z.string().optional().describe(`The only connected project is ${names}.`)
 
   toolSets[0].forEach((tool, index) => {
-    const config = { ...tool.config, inputSchema: { ...withoutHostedParams(tool.config.inputSchema), project: projectParam } }
+    const config = { ...tool.config, description: hostedText(tool.config.description), inputSchema: { ...hostedInputSchema(tool.config.inputSchema), project: projectParam } }
     server.registerTool(tool.name, config, async ({ project, ...args }, extra) => {
       const selected = project ? projects.find(item => item.projectId === project || item.name.toLowerCase() === project.toLowerCase()) : projects[0]
       if (!selected) {

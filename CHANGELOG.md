@@ -18,12 +18,15 @@ or making a param required, is a breaking change.
 - In hosted mode, `imagePath`, `chamaileonJsonPath` and `chamaileonJsonOutputPath` are not offered (use `imageBase64`/`imageUrl` and `chamaileonJson`), and `export_contacts`, `export_domain_dns` and `get_signup_form_embed_html` return the content in the reply instead of saving a file. The local (stdio) server is unchanged.
 - In hosted mode, `manage_gallery` `upload_image` fetches `imageUrl` only from public addresses (private, loopback and link-local addresses are refused, also after a redirect), up to 20 MB.
 - `set_byo_aws_config` checks the given credentials, region, limit and sender identities against SES first and saves nothing if the check fails.
+- `set_byo_aws_config`: the description explains the setup order (verify in SES, create credentials, save, activate) and the rules for later changes: a sender identity is needed for every save, identities must be verified in the new region, `senderIdentities` replaces the whole list, and region and limit can't be cleared.
 - `bulk_update_contacts` `subscribe_to_list` only subscribes existing contacts. An email with no contact is reported as failed instead of being created.
 
 ### Fixed
 - `manage_automation_exit_criteria` and `manage_automation_node`: `has-tag`/`does-not-have-tag` now send `property: "tags"`, so the condition can match.
 - `send_triggered_email`: the reply and the `recipients` description say that only active subscribers on the email's list receive it. Other addresses are skipped. Before, the reply said the email was sent to every given address.
+- `get_aws_config` shows each sender identity's id, and `set_byo_aws_config` `senderIdentities` takes an optional `_id` to keep an existing identity. Before, updating identities on a project that already had some failed.
 - Hosted mode: `upload_image` with `imageUrl` refused every public IPv4 address as private. Public links work now.
+- Hosted mode: tool descriptions no longer point to `chamaileonJsonPath` or a local image path, which hosted mode doesn't offer. Instead they tell the agent to ask the user to attach the Chamaileon JSON or image file in the chat and pass its contents as `chamaileonJson` or `imageBase64`.
 - Hosted mode: the `export_contacts`, `export_domain_dns` and `get_signup_form_embed_html` descriptions no longer mention a local file.
 - `get_aws_config` / `check_aws_credentials`: on a project not using BYO-AWS, the reply no longer says the config is empty when a region or limit is set.
 
