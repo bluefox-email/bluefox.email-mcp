@@ -295,6 +295,15 @@ describe('manage_automation_exit_criteria', () => {
     expect(client.patch).toHaveBeenCalledWith('/automations/auto1/exit-criteria', { active: true, operator: 'is-opened', value: 'email1' })
   })
 
+  test('set fills property "tags" for a has-tag exit criteria', async () => {
+    const { client, byName } = setup()
+    client.patch.mockResolvedValue({ exitCriteria: { active: true, property: 'tags', operator: 'has-tag', value: 'vip' } })
+
+    await byName.manage_automation_exit_criteria.handler({ action: 'set', automationId: 'auto1', operator: 'has-tag', value: 'vip', confirm: true })
+
+    expect(client.patch).toHaveBeenCalledWith('/automations/auto1/exit-criteria', { active: true, property: 'tags', operator: 'has-tag', value: 'vip' })
+  })
+
   test('set reports staging when the result carries a draftExitCriteria', async () => {
     const { client, byName } = setup()
     client.patch.mockResolvedValue({ exitCriteria: { active: false }, draftExitCriteria: { active: true, excludeUnengaged: true } })

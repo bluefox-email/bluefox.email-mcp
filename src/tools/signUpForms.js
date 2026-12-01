@@ -134,7 +134,7 @@ function formatFormDetail (item) {
   return lines.join('\n')
 }
 
-export function createSignUpFormTools ({ client, resolveId, resolveIdOptional, resolveIdOrRequired }) {
+export function createSignUpFormTools ({ client, resolveId, resolveIdOptional, resolveIdOrRequired, hosted }) {
   async function resolveSubscriberListIds ({ subscriberListIds, subscriberListNames }) {
     const fromNames = await Promise.all((subscriberListNames || []).map(name => resolveId({
       resourcePath: '/subscriber-lists', name, filterField: 'name', label: 'subscriber list'
@@ -324,7 +324,7 @@ export function createSignUpFormTools ({ client, resolveId, resolveIdOptional, r
       name: 'get_signup_form_embed_html',
       config: {
         title: 'Get a signup form\'s embeddable HTML',
-        description: 'Generates the same self-contained HTML (styling, markup, and captcha/submit JS included) shown on the dashboard\'s "embed" tab for this signup form, and saves it to a local file - hand that file\'s contents to whoever is pasting the form into an external site or page builder.',
+        description: `Generates the same self-contained HTML (styling, markup, and captcha/submit JS included) shown on the dashboard's "embed" tab for this signup form, and ${hosted ? 'returns it in the reply - hand that HTML' : 'saves it to a local file - hand that file\'s contents'} to whoever is pasting the form into an external site or page builder.`,
         inputSchema: {
           signUpFormId: z.string().optional(),
           signUpFormName: z.string().optional().describe('The form to get, by name - looked up automatically. Provide this if you do not already have the id.')
@@ -339,6 +339,9 @@ export function createSignUpFormTools ({ client, resolveId, resolveIdOptional, r
           label: 'signup form'
         })
         const html = await client.getText(`/signup-forms/${id}/embed`)
+        if (hosted) {
+          return textResult(`Embeddable form HTML:\n${html}`)
+        }
         const filePath = path.join(os.tmpdir(), `bluefox-signup-form-${id}-embed.html`)
         await fs.writeFile(filePath, html, 'utf8')
         return textResult(`Saved the embeddable form HTML to ${filePath}.`)

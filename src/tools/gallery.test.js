@@ -1,5 +1,7 @@
 import { describe, expect, test, vi, afterEach } from 'vitest'
 import fs from 'fs/promises'
+import http from 'http'
+import net from 'net'
 import { createGalleryTools } from './gallery.js'
 import { createFakeClient } from '../helpers/fakeClient.js'
 
@@ -249,6 +251,36 @@ describe('manage_gallery', () => {
 
     await expect(manageGallery.handler({ action: 'upload_image', imageUrl: 'https://example.com/missing.png' }))
       .rejects.toThrow('the server responded 404')
+  })
+
+  test('remote upload_image refuses an imageUrl pointing at a private address and never mentions imagePath', async () => {
+    const client = createFakeClient()
+    const [manageGallery] = createGalleryTools({ client, hosted: true })
+
+    expect(manageGallery.config.description).not.toContain('imagePath')
+    await expect(manageGallery.handler({ action: 'upload_image' }))
+      .rejects.toThrow('Provide exactly one of imageUrl or imageBase64.')
+    await expect(manageGallery.handler({ action: 'upload_image', imageUrl: 'http://10.0.0.5/a.png' }))
+      .rejects.toThrow('Could not fetch imageUrl: 10.0.0.5 is a private or internal address')
+    expect(client.postForm).not.toHaveBeenCalled()
+  })
+
+  test('remote upload_image fetches an allowed imageUrl', async () => {
+    const server = http.createServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'image/png' })
+      res.end('png-data')
+    })
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+    const checkSpy = vi.spyOn(net.BlockList.prototype, 'check').mockReturnValue(false)
+    const client = createFakeClient()
+    client.postForm.mockResolvedValue({ _id: 'i1', name: 'logo.png', url: 'https://cdn.example.com/logo.png' })
+    const [manageGallery] = createGalleryTools({ client, hosted: true })
+
+    await manageGallery.handler({ action: 'upload_image', imageUrl: `http://127.0.0.1:${server.address().port}/logo.png` })
+
+    expect(client.postForm.mock.calls[0][1].file).toEqual({ fieldName: 'image', buffer: Buffer.from('png-data'), filename: 'logo.png', contentType: 'image/png' })
+    checkSpy.mockRestore()
+    server.close()
   })
 
   test('upload_image reports a failed imageUrl fetch', async () => {

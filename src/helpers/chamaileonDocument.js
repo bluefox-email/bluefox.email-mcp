@@ -212,18 +212,26 @@ export function missingUnsubscribeWarning (document) {
 }
 
 export const chamaileonOutputSchema = {
-  chamaileonJsonOutputPath: z.string().optional().describe('Saves the visual editor (Chamaileon) JSON document to this file path on this machine - to edit it and upload it again as chamaileonJsonPath. Does not work for html/text content.')
+  chamaileonJsonOutputPath: z.string().optional().describe('Saves the visual editor (Chamaileon) JSON document to this file path on this machine - to edit it and upload it again as chamaileonJsonPath. Does not work for html/text content.'),
+  includeChamaileonJson: z.boolean().optional().describe('Returns the visual editor (Chamaileon) JSON document in the reply - to edit it and send it back as chamaileonJson. Does not work for html/text content.')
 }
 
-// Writes a fetched email/template's visual editor document to chamaileonJsonOutputPath, returning the line to
-// add to the tool's answer ('' when no path was asked for).
-export async function writeChamaileonDocument (document, outputPath) {
-  if (!outputPath) {
+// Writes a fetched email/template's visual editor document to chamaileonJsonOutputPath and/or returns it inline
+// (includeChamaileonJson), returning the lines to add to the tool's answer ('' when neither was asked for).
+export async function writeChamaileonDocument (document, { chamaileonJsonOutputPath: outputPath, includeChamaileonJson }) {
+  if (!outputPath && !includeChamaileonJson) {
     return ''
   }
   if (!isObject(document)) {
     throw new ResolveError('This content is html/text, not a visual editor (Chamaileon) document - there is no Chamaileon JSON to save.')
   }
-  await fs.writeFile(outputPath, JSON.stringify(document, null, 2))
-  return `\nSaved the Chamaileon JSON to: ${outputPath}`
+  let lines = ''
+  if (outputPath) {
+    await fs.writeFile(outputPath, JSON.stringify(document, null, 2))
+    lines += `\nSaved the Chamaileon JSON to: ${outputPath}`
+  }
+  if (includeChamaileonJson) {
+    lines += `\nChamaileon JSON:\n${JSON.stringify(document)}`
+  }
+  return lines
 }

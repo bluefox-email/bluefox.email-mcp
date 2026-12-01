@@ -15,31 +15,31 @@ function formatNotByoAwsHint (project) {
   if (project.restricted) {
     return ` This project is restricted (${project.restrictedReason || 'reason not given'}) and cannot send through bluefox.email's shared infrastructure right now - production access would not lift this, since the restriction is on the shared infrastructure itself. The only way to resume sending is to switch to BYO-AWS with set_byo_aws_config.`
   }
-  return ` This project is not using BYO-AWS (status: ${project.status}) - it sends through bluefox.email's shared infrastructure, not its own AWS account. An empty config here is expected and is not something to set up by default. It has two independent options: use get_production_access_status / apply_for_production_access to check or raise its limits on the shared infrastructure, or use set_byo_aws_config to send through its own AWS account instead.`
+  return ` This project is not using BYO-AWS (status: ${project.status}) - it sends through bluefox.email's shared infrastructure, not its own AWS account. Any AWS settings shown here are not used until the project switches to BYO-AWS, and setting them up is not needed by default. It has two independent options: use get_production_access_status / apply_for_production_access to check or raise its limits on the shared infrastructure, or use set_byo_aws_config to send through its own AWS account instead.`
 }
 
 function formatAwsConfig (project) {
   const awsConfig = project.awsConfig || {}
   const identities = awsConfig.senderIdentities?.length
-    ? awsConfig.senderIdentities.map(identity => `${identity.name} <${identity.email}>${identity.region ? ` (${identity.region})` : ''}`).join(', ')
+    ? awsConfig.senderIdentities.map(identity => `${identity.name} <${identity.email}>${identity.region ? ` (${identity.region})` : ''} [id: ${identity._id}]`).join(', ')
     : 'none'
   return `AWS config for "${project.name}" (status: ${project.status}). Access key: ${awsConfig.accessKeyIdHint || 'none'}. Secret key: ${awsConfig.secretAccessKeyHint || 'none'}. STS role: ${awsConfig.roleArnHint || 'none'}. Region: ${awsConfig.region || 'none'}. Limit: ${awsConfig.limit ?? 'none'} sends/sec. Sender identities: ${identities}.${formatNotByoAwsHint(project)}`
 }
 
-export function createProjectSetupTools ({ client }) {
+export function createProjectSetupTools ({ client, hosted }) {
   return [
     {
       name: 'set_byo_aws_config',
       config: {
         title: 'Set up bring-your-own AWS SES credentials',
-        description: 'Submits (or updates) this project\'s own AWS SES credentials - either an STS role ARN or a static access key/secret pair, never both. Setting status: "byoAwsSes" switches the project to send through these credentials instead of bluefox.email\'s shared sending infrastructure. Use check_aws_credentials to validate before relying on them. This is only for projects that want to run their own AWS account - most projects should use apply_for_production_access instead to raise limits on bluefox.email\'s shared infrastructure without managing AWS themselves.',
+        description: 'Submits (or updates) this project\'s own AWS SES credentials - either an STS role ARN or a static access key/secret pair, never both. Setting status: "byoAwsSes" switches the project to send through these credentials instead of bluefox.email\'s shared sending infrastructure. Any credentials, region, limit, or sender identities given are first checked against SES (same as check_aws_credentials), and nothing is saved if that check fails. Setup order: (1) in the user\'s own AWS account, verify the sending domain or email address in SES, in the region they will use; (2) create credentials - the STS role from get_cloudformation_link (recommended) or an access key/secret pair; (3) call this tool once with the credentials, region, limit and senderIdentities together; (4) pass activateByoAwsSes (in the same call or later) to start sending through it. Rules for later changes: every save is checked with the stored values filling in anything not given, so at least one sender identity must already be stored or be given in the same call - changing only the region or limit on a project with no sender identities fails with "Missing Sender Identities", so add senderIdentities in that call. When changing the region, every sender identity must also be verified in SES in the new region. senderIdentities replaces the whole stored list, so include every identity to keep, with its _id from get_aws_config - one still used by a campaign, transactional or triggered email cannot be removed. Region and limit can be changed but not cleared, and the limit must not exceed the SES account\'s max send rate. Use get_aws_config to see what is stored before changing it. This is only for projects that want to run their own AWS account - most projects should use apply_for_production_access instead to raise limits on bluefox.email\'s shared infrastructure without managing AWS themselves.',
         inputSchema: {
           roleArn: z.string().optional().describe('STS role ARN, from the CloudFormation setup - mutually exclusive with accessKeyId/secretAccessKey.'),
           accessKeyId: z.string().optional(),
           secretAccessKey: z.string().optional(),
           region: z.string().optional(),
           limit: z.number().optional().describe('Max sends per second.'),
-          senderIdentities: z.array(z.object({ name: z.string(), email: z.string(), region: z.string().optional() })).optional(),
+          senderIdentities: z.array(z.object({ _id: z.string().optional().describe('An existing identity\'s id from get_aws_config, to keep it. Leave out for a new identity.'), name: z.string(), email: z.string(), region: z.string().optional() })).optional(),
           removeAwsConfig: z.enum(['sts', 'accessKey']).optional().describe('Removes just the STS role or just the static keys, leaving the other half (if set) intact.'),
           activateByoAwsSes: z.boolean().optional().describe('Also switches the project\'s status to byoAwsSes.')
         }
@@ -50,6 +50,10 @@ export function createProjectSetupTools ({ client }) {
           if (args[field] !== undefined) {
             awsConfig[field] = args[field]
           }
+        }
+        const { removeAwsConfig, ...check } = awsConfig
+        if (Object.keys(check).length) {
+          await client.post('/aws-check', check)
         }
         const body = { awsConfig }
         if (args.activateByoAwsSes) {
@@ -151,14 +155,17 @@ export function createProjectSetupTools ({ client }) {
     {
       name: 'export_domain_dns',
       config: {
-        title: 'Export a domain\'s DNS records to a CSV file',
-        description: 'Writes a domain\'s required DNS records (DKIM, SPF, DMARC, MX) to a local CSV file and reports the saved path - handy for handing to whoever manages DNS.',
+        title: 'Export a domain\'s DNS records as CSV',
+        description: `Exports a domain's required DNS records (DKIM, SPF, DMARC, MX) as CSV${hosted ? ' and returns it in the reply' : ' to a local file and reports the saved path'} - handy for handing to whoever manages DNS.`,
         inputSchema: {
           domainId: z.string().describe('Use manage_sending_setup (resource: domain, action: list) to find this.')
         }
       },
       handler: async (args) => {
         const csv = await client.getText(`/domains/${args.domainId}/export/csv`)
+        if (hosted) {
+          return textResult(`DNS records:\n${csv}`)
+        }
         const filePath = path.join(os.tmpdir(), `bluefox-domain-dns-${args.domainId}.csv`)
         await fs.writeFile(filePath, csv, 'utf8')
         return textResult(`Saved DNS records to ${filePath}.`)

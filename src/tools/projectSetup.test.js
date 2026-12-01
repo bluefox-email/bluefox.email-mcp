@@ -7,9 +7,9 @@ vi.mock('fs/promises', () => ({
   default: { writeFile: vi.fn().mockResolvedValue(undefined) }
 }))
 
-function setup () {
+function setup (extra = {}) {
   const client = createFakeClient()
-  const tools = createProjectSetupTools({ client })
+  const tools = createProjectSetupTools({ client, ...extra })
   const byName = Object.fromEntries(tools.map(tool => [tool.name, tool]))
   return { client, ...byName }
 }
@@ -25,9 +25,29 @@ describe('set_byo_aws_config', () => {
 
     const result = await setConfig.handler({ accessKeyId: 'a', secretAccessKey: 'b', region: 'us-east-1' })
 
+    expect(client.post).toHaveBeenCalledWith('/aws-check', { accessKeyId: 'a', secretAccessKey: 'b', region: 'us-east-1' })
     expect(client.patch).toHaveBeenCalledWith('', { awsConfig: { accessKeyId: 'a', secretAccessKey: 'b', region: 'us-east-1' } })
     expect(result.content[0].text).toContain('status: sandbox')
     expect(result.content[0].text).toContain('AKI...X')
+  })
+
+  test('saves nothing when the AWS check fails', async () => {
+    const { client, set_byo_aws_config: setConfig } = setup()
+    client.post.mockRejectedValue(new Error('The security token included in the request is invalid.'))
+
+    await expect(setConfig.handler({ accessKeyId: 'fake', secretAccessKey: 'fake', activateByoAwsSes: true }))
+      .rejects.toThrow('The security token included in the request is invalid.')
+    expect(client.patch).not.toHaveBeenCalled()
+  })
+
+  test('removing credentials skips the AWS check', async () => {
+    const { client, set_byo_aws_config: setConfig } = setup()
+    client.patch.mockResolvedValue({ name: 'Project', status: 'byoAwsSes', awsConfig: {} })
+
+    await setConfig.handler({ removeAwsConfig: 'accessKey' })
+
+    expect(client.post).not.toHaveBeenCalled()
+    expect(client.patch).toHaveBeenCalledWith('', { awsConfig: { removeAwsConfig: 'accessKey' } })
   })
 
   test('submits a per-identity region alongside name/email', async () => {
@@ -85,7 +105,7 @@ describe('get_aws_config', () => {
         accessKeyIdHint: 'AKI...X',
         region: 'us-east-1',
         limit: 14,
-        senderIdentities: [{ name: 'Support', email: 'support@example.com' }]
+        senderIdentities: [{ _id: 'identity1', name: 'Support', email: 'support@example.com' }]
       }
     })
 
@@ -93,7 +113,7 @@ describe('get_aws_config', () => {
 
     expect(client.get).toHaveBeenCalledWith('')
     expect(result.content[0].text).toContain('Region: us-east-1')
-    expect(result.content[0].text).toContain('Support <support@example.com>')
+    expect(result.content[0].text).toContain('Support <support@example.com> [id: identity1]')
   })
 
   test('reports none/no config when nothing is set yet, and offers both production access and BYO-AWS since the project is unrestricted', async () => {
@@ -164,7 +184,7 @@ describe('check_aws_credentials', () => {
     expect(client.get).toHaveBeenCalledWith('')
     expect(client.post).not.toHaveBeenCalled()
     expect(result.content[0].text).toBe(
-      'There\'s no AWS config stored to check. This project is not using BYO-AWS (status: sandbox) - it sends through bluefox.email\'s shared infrastructure, not its own AWS account. An empty config here is expected and is not something to set up by default. It has two independent options: use get_production_access_status / apply_for_production_access to check or raise its limits on the shared infrastructure, or use set_byo_aws_config to send through its own AWS account instead.'
+      'There\'s no AWS config stored to check. This project is not using BYO-AWS (status: sandbox) - it sends through bluefox.email\'s shared infrastructure, not its own AWS account. Any AWS settings shown here are not used until the project switches to BYO-AWS, and setting them up is not needed by default. It has two independent options: use get_production_access_status / apply_for_production_access to check or raise its limits on the shared infrastructure, or use set_byo_aws_config to send through its own AWS account instead.'
     )
   })
 
@@ -278,5 +298,15 @@ describe('export_domain_dns', () => {
     expect(client.getText).toHaveBeenCalledWith('/domains/dom1/export/csv')
     expect(fs.writeFile).toHaveBeenCalledWith(expect.stringContaining('bluefox-domain-dns-dom1.csv'), 'type,name,value\nCNAME,a,b', 'utf8')
     expect(result.content[0].text).toContain('Saved DNS records to')
+  })
+
+  test('hosted mode returns the CSV inline instead of writing a file', async () => {
+    const { client, export_domain_dns: exportDns } = setup({ hosted: true })
+    client.getText.mockResolvedValue('type,name,value\nCNAME,a,b')
+
+    const result = await exportDns.handler({ domainId: 'dom1' })
+
+    expect(fs.writeFile).not.toHaveBeenCalled()
+    expect(result.content[0].text).toBe('DNS records:\ntype,name,value\nCNAME,a,b')
   })
 })
