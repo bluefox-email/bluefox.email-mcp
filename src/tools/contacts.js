@@ -161,6 +161,35 @@ export function createContactTools ({ client, resolveIdOptional }) {
       }
     },
     {
+      name: 'get_contact_activity',
+      config: {
+        title: 'Get contact activity',
+        description: 'Read-only. Shows what happened with one email address in this project, newest first: emails sent to it, opens, clicks (with the link), subscribes/unsubscribes/pauses and bounces/complaints, each with the email or subscriber list it belongs to. Test sends are left out.',
+        inputSchema: {
+          email: z.string(),
+          limit: z.number().optional().describe('Max events to return. Defaults to 10, capped at 200.'),
+          before: z.string().optional().describe('Only events before this time (ISO 8601) - pass the "before" value from the previous answer to see older events.')
+        }
+      },
+      handler: async (args) => {
+        const result = await client.get(`/contacts/${encodeURIComponent(args.email)}/activity`, { limit: args.limit, before: args.before })
+        if (result.items.length === 0) {
+          return textResult(`No activity found for ${args.email}${args.before ? ` before ${args.before}` : ''}.`)
+        }
+        const lines = result.items.map(item => {
+          const details = [
+            item.status,
+            item.link,
+            item.emailName ? `${item.emailType} "${item.emailName}"` : null,
+            item.subscriberListName ? `list "${item.subscriberListName}"` : null
+          ].filter(Boolean).join(', ')
+          return `${item.createdAt} ${item.type}${details ? ` - ${details}` : ''}`
+        })
+        const more = result.next ? `\n(older events exist - pass before=${result.next} to see them)` : ''
+        return textResult(`Activity for ${args.email}, newest first:\n${lines.join('\n')}${more}`)
+      }
+    },
+    {
       name: 'update_contact',
       config: {
         title: 'Update contact',

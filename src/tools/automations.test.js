@@ -812,6 +812,46 @@ describe('manage_automation_running_contacts', () => {
   })
 })
 
+describe('manage_automation_running_contacts exclude', () => {
+  test('asks for emails when none are given', async () => {
+    const { client, byName } = setup()
+
+    const result = await byName.manage_automation_running_contacts.handler({ action: 'exclude', automationId: 'auto1', emails: [] })
+
+    expect(client.post).not.toHaveBeenCalled()
+    expect(result.content[0].text).toBe('emails is required for "exclude" - the contact email addresses to remove from this automation.')
+  })
+
+  test('previews without changing anything when not confirmed', async () => {
+    const { client, byName } = setup()
+    client.get.mockResolvedValue(baseAutomation)
+
+    const result = await byName.manage_automation_running_contacts.handler({ action: 'exclude', automationId: 'auto1', emails: ['a@example.com'] })
+
+    expect(client.post).not.toHaveBeenCalled()
+    expect(result.content[0].text).toBe('Not yet applied - this would stop the running/waiting runs of a@example.com in automation "Welcome flow" (id auto1). They get no further steps and this cannot be undone. Call again with confirm: true once the user has agreed.')
+  })
+
+  test('excludes the contacts once confirmed', async () => {
+    const { client, byName } = setup()
+    client.post.mockResolvedValue({ excluded: 2 })
+
+    const result = await byName.manage_automation_running_contacts.handler({ action: 'exclude', automationId: 'auto1', emails: ['a@example.com', 'b@example.com'], confirm: true })
+
+    expect(client.post).toHaveBeenCalledWith('/automations/auto1/exclude-contacts', { emails: ['a@example.com', 'b@example.com'] })
+    expect(result.content[0].text).toBe('Removed 2 running/waiting run(s) from the automation.')
+  })
+
+  test('reports when none of the contacts were running', async () => {
+    const { client, byName } = setup()
+    client.post.mockResolvedValue({ excluded: 0 })
+
+    const result = await byName.manage_automation_running_contacts.handler({ action: 'exclude', automationId: 'auto1', emails: ['a@example.com'], confirm: true })
+
+    expect(result.content[0].text).toBe('None of these contacts are currently running or waiting in this automation - nothing changed.')
+  })
+})
+
 describe('get_automation_stats', () => {
   const zeroStats = { opens: 0, clicks: 0, uniqueOpens: 0, uniqueClicks: 0, sent: 0, failed: 0, bounce: 0, complaint: 0 }
 

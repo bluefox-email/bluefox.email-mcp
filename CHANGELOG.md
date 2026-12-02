@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Tool names and input schemas are the public API: removing/renaming a tool or param,
 or making a param required, is a breaking change.
 
+## [0.6.0] - 2026-12-02
+
+### Added
+- `get_contact_activity`: a contact's timeline in the project, newest first (emails sent, opens, clicks with the link, subscription changes, bounces/complaints), paged with `before`.
+- `manage_automation_running_contacts`: `exclude` action removes contacts (by `emails`) from an automation by stopping their running/waiting runs. Requires `confirm: true`, otherwise it only previews.
+- `manage_project_settings`: `removeBadge` turns the "Powered by bluefox.email" badge off (paying accounts only) or back on, and `get` shows whether it is shown.
+
+### Changed
+- `get_email` list mode takes `limit`/`skip` and says how to get the next page, instead of stopping at the first 30 emails.
+- The merge tag guidance now lists every helper, including `FORMAT_DATE`, `FORMAT_PRICE` and `GT`/`GTE`/`LT`/`LTE`/`NEQ`.
+
 ## [0.5.1] - 2026-12-02
 
 ### Changed

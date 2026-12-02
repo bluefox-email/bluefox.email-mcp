@@ -17,7 +17,7 @@ export function createProjectSettingsTools ({ client }) {
       name: 'manage_project_settings',
       config: {
         title: 'Get or update project settings',
-        description: 'Reads or updates this project\'s own settings - its name, logo, a custom subscription preferences page, the segment that defines "unengaged" contacts (used by excludeUnengaged on campaigns/triggered emails), what happens to a contact automatically when they bounce or complain, and the domain whitelist. Note: API keys cannot be read or changed through this tool.',
+        description: 'Reads or updates this project\'s own settings - its name, logo, a custom subscription preferences page, the segment that defines "unengaged" contacts (used by excludeUnengaged on campaigns/triggered emails), what happens to a contact automatically when they bounce or complain, the domain whitelist, and whether the "Powered by bluefox.email" badge is shown in its emails. Note: API keys cannot be read or changed through this tool.',
         inputSchema: {
           action: z.enum(['get', 'update']),
           name: z.string().optional().describe('update only.'),
@@ -34,7 +34,8 @@ export function createProjectSettingsTools ({ client }) {
           unengagedContactSegmentGroups: groupsSchema.optional().describe('update only. Replaces the whole "unengaged" segment definition.'),
           autoRemoveOnBounce: z.enum(['off', 'removeFromLists', 'deleteContact']).optional().describe('update only. Defaults to removeFromLists. "off" leaves the contact\'s subscriptions untouched, "removeFromLists" unsubscribes them from every list, "deleteContact" also deletes the contact entirely.'),
           autoRemoveOnComplaint: z.enum(['off', 'removeFromLists', 'deleteContact']).optional().describe('update only. Same modes as autoRemoveOnBounce, applied on a spam complaint instead.'),
-          domainWhitelist: z.array(z.string()).optional().describe('update only. Replaces the whole whitelist. Bare domains only (e.g. "example.com", no protocol/path) - lets browser JavaScript on that origin call certain endpoints (like the direct subscribe-to-list endpoint) without an API key.')
+          domainWhitelist: z.array(z.string()).optional().describe('update only. Replaces the whole whitelist. Bare domains only (e.g. "example.com", no protocol/path) - lets browser JavaScript on that origin call certain endpoints (like the direct subscribe-to-list endpoint) without an API key.'),
+          removeBadge: z.boolean().optional().describe('update only. true removes the "Powered by bluefox.email" badge from this project\'s emails (paying accounts only - the API refuses it otherwise), false shows it again.')
         }
       },
       handler: async (args) => {
@@ -45,7 +46,8 @@ export function createProjectSettingsTools ({ client }) {
             `Project "${project.name}" - status: ${project.status}, logoUrl: ${project.logoUrl || 'none'}, custom subscription preferences URL: ${project.customSubscriptionPreferencesUrl || 'none (using bluefox.email\'s default page)'}, ` +
             `auto-remove on bounce: ${autoRemove.bounce || 'removeFromLists'}, auto-remove on complaint: ${autoRemove.complaint || 'removeFromLists'}, ` +
             `domain whitelist: ${project.whiteList?.length ? project.whiteList.join(', ') : 'none'}.\n` +
-            `Unengaged contact segment: ${formatUnengagedSegment(project.unengagedContactSegment)}`
+            `Unengaged contact segment: ${formatUnengagedSegment(project.unengagedContactSegment)}\n` +
+            `bluefox.email badge: ${project.premium ? 'removed' : 'shown'}`
           )
         }
 
@@ -65,6 +67,9 @@ export function createProjectSettingsTools ({ client }) {
         if (args.domainWhitelist) {
           body.whiteList = args.domainWhitelist
         }
+        if (args.removeBadge !== undefined) {
+          body.premium = args.removeBadge
+        }
         if (args.autoRemoveOnBounce || args.autoRemoveOnComplaint) {
           // the API replaces the whole autoRemoveFromList object, not a per-key merge - fetch the current
           // one first so setting only one of bounce/complaint doesn't silently reset the other to its default.
@@ -81,7 +86,8 @@ export function createProjectSettingsTools ({ client }) {
           `Updated project "${result.name}" - status: ${result.status}, logoUrl: ${result.logoUrl || 'none'}, custom subscription preferences URL: ${result.customSubscriptionPreferencesUrl || 'none (using bluefox.email\'s default page)'}, ` +
           `auto-remove on bounce: ${autoRemove.bounce || 'removeFromLists'}, auto-remove on complaint: ${autoRemove.complaint || 'removeFromLists'}, ` +
           `domain whitelist: ${result.whiteList?.length ? result.whiteList.join(', ') : 'none'}.\n` +
-          `Unengaged contact segment: ${formatUnengagedSegment(result.unengagedContactSegment)}`
+          `Unengaged contact segment: ${formatUnengagedSegment(result.unengagedContactSegment)}\n` +
+          `bluefox.email badge: ${result.premium ? 'removed' : 'shown'}`
         )
       }
     }

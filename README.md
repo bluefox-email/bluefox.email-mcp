@@ -171,7 +171,7 @@ of connecting in a broken state.
 | `create_triggered_email` | Create a triggered email for a subscriber list. |
 | `send_triggered_email` | Send a triggered email to a list (or specific recipients). |
 | `update_email` | Update a campaign/transactional/triggered email; also cancels/reschedules a campaign. |
-| `get_email` | Look up one email (with stats) or list all of a given type. |
+| `get_email` | Look up one email (with stats) or list all of a given type, 30 per page (`limit`/`skip`). |
 | `get_email_recipients` | Per-recipient detail for one send - who received/opened/clicked/bounced/unsubscribed, paginated. |
 | `list_email_error_log` | Send-processing and delivery errors for a campaign/transactional/triggered email, last 30 days. |
 | `delete_email` | Delete a campaign or triggered email. |
@@ -182,6 +182,7 @@ of connecting in a broken state.
 | Tool | What it does |
 |---|---|
 | `create_contact` / `get_contact` / `update_contact` / `delete_contact` | Manage a single contact. |
+| `get_contact_activity` | A contact's timeline, newest first: emails sent, opens, clicks, subscription changes, bounces/complaints. |
 | `list_contacts` | List contacts, filtered by subscriber list (and status), saved segment, tags, and/or custom field values. |
 | `import_contacts` | Bulk-create (or subscribe) many contacts at once from a list of rows. |
 | `bulk_update_contacts` | Apply one action (delete, tag/untag, suppress, subscribe/unsubscribe) to many contacts by email. |
@@ -217,7 +218,7 @@ of connecting in a broken state.
 | Tool | What it does |
 |---|---|
 | `manage_segment` | List/create/get/update/delete segments (contact-property and engagement conditions). |
-| `manage_project_settings` | Get/update the project's name, logo, "unengaged contact" definition, auto-remove-on-bounce/complaint behavior, and domain whitelist. |
+| `manage_project_settings` | Get/update the project's name, logo, "unengaged contact" definition, auto-remove-on-bounce/complaint behavior, domain whitelist, and the bluefox.email badge (paying accounts can remove it). |
 | `manage_design_system` | Get the project's design system, or set/reset style overrides (colors, fonts, button/text/divider styles). |
 | `manage_sending_setup` | List/add/remove/check sending domains and sender identities. |
 | `manage_webhook` | Get/set/remove the project's webhook. |
