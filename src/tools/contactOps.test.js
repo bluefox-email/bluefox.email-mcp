@@ -8,10 +8,10 @@ vi.mock('fs/promises', () => ({
   default: { writeFile: vi.fn().mockResolvedValue(undefined) }
 }))
 
-function setup () {
+function setup (extra = {}) {
   const client = createFakeClient()
   const { resolveIdOrRequired } = createResolveId(client)
-  const tools = createContactOpsTools({ client, resolveIdOrRequired })
+  const tools = createContactOpsTools({ client, resolveIdOrRequired, ...extra })
   const byName = Object.fromEntries(tools.map(tool => [tool.name, tool]))
   return { client, ...byName }
 }
@@ -100,6 +100,25 @@ describe('bulk_update_contacts', () => {
 
     expect(client.post).toHaveBeenCalledTimes(2)
     expect(result.content[0].text).toBe('Subscribed 1200/1200 contact(s).')
+  })
+
+  test('does not create contacts that do not exist when subscribing', async () => {
+    const { client, bulk_update_contacts: bulkUpdate } = setup()
+    client.get.mockImplementation(path => {
+      if (path === '/contacts/missing%40example.com') {
+        return Promise.reject(Object.assign(new Error('Contact not found.'), { status: 404 }))
+      }
+      if (path === '/contacts/broken%40example.com') {
+        return Promise.reject(Object.assign(new Error('Server error'), { status: 500 }))
+      }
+      return Promise.resolve({ email: 'a@example.com' })
+    })
+    client.post.mockResolvedValue({ imported: 1, alreadyOnList: 0, errors: [] })
+
+    const result = await bulkUpdate.handler({ emails: ['a@example.com', 'missing@example.com', 'broken@example.com'], action: 'subscribe_to_list', subscriberListId: 'list1' })
+
+    expect(client.post).toHaveBeenCalledWith('/subscriber-lists/list1/import', { contacts: [{ email: 'a@example.com' }] })
+    expect(result.content[0].text).toBe('Subscribed 1/3 contact(s). Failed (2): missing@example.com: no contact with this email - create it first; broken@example.com: Server error')
   })
 
   test('unsubscribes from a list resolved by name', async () => {
@@ -263,6 +282,16 @@ describe('export_contacts', () => {
 
     const [, csv] = fs.writeFile.mock.calls[0]
     expect(csv).toContain('"Smith, ""Ada"""')
+  })
+
+  test('hosted mode returns the CSV inline instead of writing a file', async () => {
+    const { client, export_contacts: exportContacts } = setup({ hosted: true })
+    client.get.mockResolvedValue({ count: 1, items: [{ email: 'a@example.com' }] })
+
+    const result = await exportContacts.handler({})
+
+    expect(fs.writeFile).not.toHaveBeenCalled()
+    expect(result.content[0].text).toBe('Exported 1 contact(s):\nemail,name,tags,_lists,lastOpenDate,lastClickDate,lastReceiveDate,createdAt,updatedAt\na@example.com,,,,,,,,')
   })
 })
 

@@ -2,6 +2,7 @@ import fs from 'fs/promises'
 import path from 'path'
 import { z } from 'zod'
 import { textResult, ResolveError } from '../helpers/errors.js'
+import { fetchPublicUrl } from '../helpers/fetchPublicUrl.js'
 
 const extensionToContentType = {
   jpg: 'image/jpeg',
@@ -25,16 +26,16 @@ function contentTypeFromName (name) {
 
 // Turns whichever of imageUrl / imagePath / imageBase64 was given into the raw bytes to upload,
 // so the caller never has to download or base64-encode an image itself.
-async function resolveUploadFile (args) {
+async function resolveUploadFile (args, hosted) {
   const sources = ['imageUrl', 'imagePath', 'imageBase64'].filter(key => args[key])
   if (sources.length !== 1) {
-    throw new ResolveError('Provide exactly one of imageUrl, imagePath, or imageBase64.')
+    throw new ResolveError(`Provide exactly one of ${hosted ? 'imageUrl or imageBase64' : 'imageUrl, imagePath, or imageBase64'}.`)
   }
 
   if (args.imageUrl) {
     let res
     try {
-      res = await fetch(args.imageUrl)
+      res = hosted ? await fetchPublicUrl(args.imageUrl) : await fetch(args.imageUrl)
     } catch (err) {
       throw new ResolveError(`Could not fetch imageUrl: ${err.message}`)
     }
@@ -109,13 +110,13 @@ function formatTopLevelFolders (list) {
   return `${list.count + 1} folder(s):\n${lines}${more}`
 }
 
-export function createGalleryTools ({ client }) {
+export function createGalleryTools ({ client, hosted }) {
   return [
     {
       name: 'manage_gallery',
       config: {
         title: 'Manage the project\'s image gallery',
-        description: 'Browses and manages this project\'s media gallery - a folder tree of images (logos, product photos, etc.) that can be used when building emails. This includes both the project\'s own folders and any account-wide shared folder (one usable from every project in the account, e.g. "Company Logos") - but never another project\'s own private folders. The top level of the gallery is this project\'s own space - it has no folder entry or id of its own, so there is nothing named after the project to open: you are always already inside it, and it can\'t be renamed or deleted here. Omit parentFolderId to operate at that top level. list_folders at the top level lists the project folder itself as the first entry (no id - reach it by omitting parentFolderId), followed by the project\'s own top-level folders and any shared ones; list_images at the top level prefixes a "Project folder: <name>" line. To add an image, pass upload_image a web link (imageUrl) or a local file path (imagePath) directly - the server fetches the bytes itself, so you never need to download or base64-encode anything.',
+        description: `Browses and manages this project's media gallery - a folder tree of images (logos, product photos, etc.) that can be used when building emails. This includes both the project's own folders and any account-wide shared folder (one usable from every project in the account, e.g. "Company Logos") - but never another project's own private folders. The top level of the gallery is this project's own space - it has no folder entry or id of its own, so there is nothing named after the project to open: you are always already inside it, and it can't be renamed or deleted here. Omit parentFolderId to operate at that top level. list_folders at the top level lists the project folder itself as the first entry (no id - reach it by omitting parentFolderId), followed by the project's own top-level folders and any shared ones; list_images at the top level prefixes a "Project folder: <name>" line. To add an image, pass upload_image a web link (imageUrl)${hosted ? '' : ' or a local file path (imagePath)'} directly - the server fetches the bytes itself, so you never need to download or base64-encode anything.`,
         inputSchema: {
           action: z.enum(['list_folders', 'create_folder', 'rename_folder', 'delete_folder', 'list_images', 'upload_image', 'rename_image', 'delete_image']),
           parentFolderId: z.string().optional().describe('list_folders/list_images/create_folder/upload_image - the folder to operate within. Omit for the top level of the gallery. Get folder ids from list_folders.'),
@@ -164,7 +165,7 @@ export function createGalleryTools ({ client }) {
         }
 
         if (args.action === 'upload_image') {
-          const file = await resolveUploadFile(args)
+          const file = await resolveUploadFile(args, hosted)
           const result = await client.postForm('/gallery/images', {
             fields: { name: args.name, parentFolderId: args.parentFolderId },
             file: { fieldName: 'image', ...file }

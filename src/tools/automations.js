@@ -11,6 +11,10 @@ const TRIGGER_TYPES = ['contact-added', 'contact-updated', 'enter-segment', 'lea
 
 const CONDITION_OPERATORS = ['any', 'equals', 'does-not-equal', 'contains', 'does-not-contain', 'is-empty', 'is-not-empty', 'is-opened', 'is-clicked', 'is-not-opened', 'is-not-clicked', 'is-true', 'is-false', 'greater-than', 'greater-than-or-equal', 'less-than', 'less-than-or-equal', 'has-tag', 'does-not-have-tag']
 
+function conditionProperty (args) {
+  return ['has-tag', 'does-not-have-tag'].includes(args.operator) ? 'tags' : args.property
+}
+
 const FEED_SCHEMA = z.array(z.object({
   url: z.string(),
   feedType: z.enum(['rss-xml', 'json']).describe('"rss-xml" covers both RSS and Atom XML feeds.'),
@@ -295,7 +299,7 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
         }
 
         const segmentId = await resolveIdOptional({ id: args.segmentId, name: args.segmentName, resourcePath: '/segments', filterField: 'name', label: 'segment' })
-        const exitCriteria = { active: true, property: args.property, operator: args.operator, value: args.value, link: args.link, segmentId, excludeUnengaged: args.excludeUnengaged, leaveSegment: args.leaveSegment }
+        const exitCriteria = { active: true, property: conditionProperty(args), operator: args.operator, value: args.value, link: args.link, segmentId, excludeUnengaged: args.excludeUnengaged, leaveSegment: args.leaveSegment }
 
         const result = await client.patch(`/automations/${automationId}/exit-criteria`, exitCriteria)
         const staged = result.draftExitCriteria ? ' (staged as a draft change - not live until merged)' : ''
@@ -387,8 +391,8 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
         // description above) - everything else (a top-level node of any other type) is flat.
         const nestUnderCondition = args.condition || args.nodeType === 'condition'
         const fields = nestUnderCondition
-          ? { condition: { property: args.property, operator: args.operator, value: args.value, link: args.link, segmentId, excludeUnengaged: args.excludeUnengaged } }
-          : { duration: args.duration, durationType: args.durationType, waitUntilTime: args.waitUntilTime, waitUntilDay: args.waitUntilDay, property: args.property, operator: args.operator, value: args.value, link: args.link, segmentId, excludeUnengaged: args.excludeUnengaged, addValue: args.addValue, removeValue: args.removeValue, subscriberListId, emails: args.emails, url: args.url, method: args.method, headers: args.headers, includeContactData: args.includeContactData }
+          ? { condition: { property: conditionProperty(args), operator: args.operator, value: args.value, link: args.link, segmentId, excludeUnengaged: args.excludeUnengaged } }
+          : { duration: args.duration, durationType: args.durationType, waitUntilTime: args.waitUntilTime, waitUntilDay: args.waitUntilDay, property: conditionProperty(args), operator: args.operator, value: args.value, link: args.link, segmentId, excludeUnengaged: args.excludeUnengaged, addValue: args.addValue, removeValue: args.removeValue, subscriberListId, emails: args.emails, url: args.url, method: args.method, headers: args.headers, includeContactData: args.includeContactData }
         const body = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined))
         if (args.nodeType) {
           body.type = args.nodeType
@@ -489,7 +493,7 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
           const feeds = email.feeds?.length ? `\nFeeds: ${email.feeds.map(f => `${f.variableName} (${f.feedType}, ${f.url})`).join(', ')}` : ''
           return textResult(`"${email.subject || '(no subject yet)'}" (id ${email._id})\nPreview text: ${email.previewText || '(none)'}\nType: ${type}
 Open tracking: ${email.trackOpens !== false ? 'on' : 'off'}
-Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamaileon' ? '' : `\nBody:\n${email.document}`}${feeds}${await writeChamaileonDocument(email.document, args.chamaileonJsonOutputPath)}`)
+Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamaileon' ? '' : `\nBody:\n${email.document}`}${feeds}${await writeChamaileonDocument(email.document, args)}`)
         }
 
         const chamaileonDocument = await readChamaileonDocument(args)

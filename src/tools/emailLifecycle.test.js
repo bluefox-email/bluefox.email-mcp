@@ -354,7 +354,12 @@ describe('get_email', () => {
     const result = await getEmail.handler({ type: 'transactional', emailId: 'email123' })
     const text = result.content[0].text
 
-    expect(text).toContain('Body: visual editor (Chamaileon) document - not shown as text. Save it as a JSON file with chamaileonJsonOutputPath to edit it, or use the app editor.')
+    expect(text).toContain('Body: visual editor (Chamaileon) document - not shown as text. Pass includeChamaileonJson: true to get its JSON, or use the app editor.')
+
+    const withJson = (await getEmail.handler({ type: 'transactional', emailId: 'email123', includeChamaileonJson: true })).content[0].text
+
+    expect(withJson).toContain('Body: visual editor (Chamaileon) document - see its JSON below.')
+    expect(withJson).not.toContain('Pass includeChamaileonJson')
   })
 
   test('resolves by name when getting a single email', async () => {

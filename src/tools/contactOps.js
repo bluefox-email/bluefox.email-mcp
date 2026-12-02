@@ -21,7 +21,7 @@ function toCsv (rows, fields) {
   return lines.join('\n')
 }
 
-export function createContactOpsTools ({ client, resolveIdOrRequired }) {
+export function createContactOpsTools ({ client, resolveIdOrRequired, hosted }) {
   async function runPerContact (emails, action) {
     let succeeded = 0
     const failures = []
@@ -53,7 +53,7 @@ export function createContactOpsTools ({ client, resolveIdOrRequired }) {
       name: 'bulk_update_contacts',
       config: {
         title: 'Bulk update contacts',
-        description: 'Applies one action to many contacts at once (by email), one at a time so a failure on one does not stop the rest. subscribe_to_list works like the app\'s bulk "assign to list": contacts not yet on the list are added as active, skipping double opt-in (no verification email), so only use it for people who already agreed to receive emails. Contacts already on the list keep their current status, so it cannot resubscribe anyone who unsubscribed - use add_list_subscriber for that.',
+        description: 'Applies one action to many contacts at once (by email), one at a time so a failure on one does not stop the rest. subscribe_to_list works like the app\'s bulk "assign to list": it only acts on existing contacts (an email with no contact is reported as failed, not created), and contacts not yet on the list are added as active, skipping double opt-in (no verification email), so only use it for people who already agreed to receive emails. Contacts already on the list keep their current status, so it cannot resubscribe anyone who unsubscribed - use add_list_subscriber for that.',
         inputSchema: {
           emails: z.array(z.string()).describe('The contacts to act on.'),
           action: z.enum(['delete', 'add_tags', 'remove_tags', 'add_to_suppression_list', 'subscribe_to_list', 'unsubscribe_from_list']),
@@ -78,8 +78,17 @@ export function createContactOpsTools ({ client, resolveIdOrRequired }) {
           let imported = 0
           let alreadyOnList = 0
           const failures = []
-          for (let index = 0; index < args.emails.length; index += IMPORT_BATCH_SIZE) {
-            const contacts = args.emails.slice(index, index + IMPORT_BATCH_SIZE).map(email => ({ email }))
+          const existingEmails = []
+          for (const email of args.emails) {
+            try {
+              await client.get(`/contacts/${encodeURIComponent(email)}`)
+              existingEmails.push(email)
+            } catch (err) {
+              failures.push({ email, reason: err.status === 404 ? 'no contact with this email - create it first' : err.message })
+            }
+          }
+          for (let index = 0; index < existingEmails.length; index += IMPORT_BATCH_SIZE) {
+            const contacts = existingEmails.slice(index, index + IMPORT_BATCH_SIZE).map(email => ({ email }))
             const result = await client.post(`/subscriber-lists/${listId}/import`, { contacts })
             imported += result.imported
             alreadyOnList += result.alreadyOnList
@@ -155,8 +164,8 @@ export function createContactOpsTools ({ client, resolveIdOrRequired }) {
     {
       name: 'export_contacts',
       config: {
-        title: 'Export contacts to a CSV file',
-        description: 'Downloads every contact on the project to a local CSV file (email, name, tags, custom fields, subscriber lists, engagement dates, created/updated timestamps) and reports the saved path.',
+        title: 'Export contacts as CSV',
+        description: `Downloads every contact on the project as CSV (email, name, tags, custom fields, subscriber lists, engagement dates, created/updated timestamps)${hosted ? ' and returns it in the reply' : ' to a local file and reports the saved path'}.`,
         inputSchema: {}
       },
       handler: async () => {
@@ -192,6 +201,10 @@ export function createContactOpsTools ({ client, resolveIdOrRequired }) {
           createdAt: row.createdAt,
           updatedAt: row.updatedAt
         }))
+
+        if (hosted) {
+          return textResult(`Exported ${rows.length} contact(s):\n${toCsv(flatRows, fields)}`)
+        }
 
         const filePath = path.join(os.tmpdir(), `bluefox-contacts-export-${Date.now()}.csv`)
         await fs.writeFile(filePath, toCsv(flatRows, fields), 'utf8')

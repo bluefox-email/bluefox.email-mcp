@@ -262,17 +262,24 @@ describe('resolveCreateContent', () => {
 
 describe('writeChamaileonDocument', () => {
   test('does nothing when no chamaileonJsonOutputPath was given', async () => {
-    expect(await writeChamaileonDocument(doc, undefined)).toBe('')
+    expect(await writeChamaileonDocument(doc, {})).toBe('')
     expect(fs.writeFile).not.toHaveBeenCalled()
   })
 
   test('saves the visual editor document as formatted JSON', async () => {
-    expect(await writeChamaileonDocument(doc, '/Users/me/email.json')).toBe('\nSaved the Chamaileon JSON to: /Users/me/email.json')
+    expect(await writeChamaileonDocument(doc, { chamaileonJsonOutputPath: '/Users/me/email.json' })).toBe('\nSaved the Chamaileon JSON to: /Users/me/email.json')
     expect(fs.writeFile).toHaveBeenCalledWith('/Users/me/email.json', JSON.stringify(doc, null, 2))
   })
 
+  test('returns the visual editor document inline without writing a file', async () => {
+    expect(await writeChamaileonDocument(doc, { includeChamaileonJson: true })).toBe(`
+Chamaileon JSON:
+${JSON.stringify(doc)}`)
+    expect(fs.writeFile).not.toHaveBeenCalled()
+  })
+
   test('rejects html/text content', async () => {
-    await expect(writeChamaileonDocument('<p>Hi</p>', '/Users/me/email.json'))
+    await expect(writeChamaileonDocument('<p>Hi</p>', { chamaileonJsonOutputPath: '/Users/me/email.json' }))
       .rejects.toThrow('This content is html/text, not a visual editor (Chamaileon) document - there is no Chamaileon JSON to save.')
     expect(fs.writeFile).not.toHaveBeenCalled()
   })
