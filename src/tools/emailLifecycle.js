@@ -215,6 +215,8 @@ export function createEmailLifecycleTools ({ client, resolveId, resolveIdOptiona
           type: z.enum(['campaign', 'transactional', 'triggered']),
           emailId: z.string().optional(),
           emailName: z.string().optional().describe('Omit both this and emailId to list every email of this type instead.'),
+          limit: z.number().optional().describe('List mode only. Max emails per page, defaults to and is capped at 30.'),
+          skip: z.number().optional().describe('List mode only. Number of emails to skip, for the next page.'),
           ...rangeInputSchema,
           ...timelineInputSchema,
           ...chamaileonOutputSchema
@@ -224,12 +226,14 @@ export function createEmailLifecycleTools ({ client, resolveId, resolveIdOptiona
         const resourcePath = RESOURCE_PATH[args.type]
 
         if (!args.emailId && !args.emailName) {
-          const list = await client.get(resourcePath, { limit: 30 })
+          const list = await client.get(resourcePath, { limit: args.limit || 30, skip: args.skip })
           if (list.count === 0) {
             return textResult(`This project has no ${LABEL[args.type]}s yet.`)
           }
           const names = list.items.map(item => item.name).join(', ')
-          return textResult(`${list.count} ${LABEL[args.type]}(s): ${names}${list.count > list.items.length ? ' (more not shown)' : ''}.`)
+          const shownSoFar = (args.skip || 0) + list.items.length
+          const more = shownSoFar < list.count ? ` (${list.count - shownSoFar} more - pass skip=${shownSoFar} for the next page)` : ''
+          return textResult(`${list.count} ${LABEL[args.type]}(s): ${names}${more}.`)
         }
 
         const id = await resolveEmailId(args.type, { id: args.emailId, name: args.emailName })

@@ -546,10 +546,12 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
     {
       name: 'manage_automation_running_contacts',
       config: {
-        title: 'See who is currently running through an automation',
-        description: 'Read-only. "counts" shows how many contacts are currently sitting at each step, named by position and what the step does (running, or waiting at a delay step - completed/errored runs are never counted). "list" drills down to the actual contacts at one specific step, with when each waiting contact continues (UTC).',
+        title: 'See or remove contacts currently running through an automation',
+        description: '"counts" shows how many contacts are currently sitting at each step, named by position and what the step does (running, or waiting at a delay step - completed/errored runs are never counted). "list" drills down to the actual contacts at one specific step, with when each waiting contact continues (UTC). "exclude" removes contacts from the automation: their running or waiting runs are stopped and get no further steps (they can still enter again later if the trigger fires again). exclude cannot be undone and requires confirm: true.',
         inputSchema: {
-          action: z.enum(['counts', 'list']),
+          action: z.enum(['counts', 'list', 'exclude']),
+          emails: z.array(z.string()).optional().describe('exclude only, required - contact email addresses to remove from the automation, matched exactly.'),
+          confirm: z.boolean().optional().describe('exclude only. Set to true only after telling the user which contacts will be removed from which automation and getting their explicit go-ahead. Omit to get a preview without changing anything.'),
           automationId: z.string().optional(),
           automationName: z.string().optional().describe('Looked up automatically. Provide this if you do not already have the id.'),
           nodeId: z.string().optional().describe('list only, required - a step\'s own id (from manage_automation "get"), or the literal "trigger" for contacts already enrolled but not yet at any step.'),
@@ -577,6 +579,21 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
             return `- ${labels[nodeId] || 'Step no longer in the live sequence'} (nodeId ${nodeId}): ${count} contact(s)`
           })
           return textResult(`Currently running/waiting, by step (use action "list" with a nodeId to see who they are):\n${lines.join('\n')}`)
+        }
+
+        if (args.action === 'exclude') {
+          if (!args.emails?.length) {
+            return textResult('emails is required for "exclude" - the contact email addresses to remove from this automation.')
+          }
+          if (!args.confirm) {
+            const automation = await client.get(`/automations/${automationId}`)
+            return textResult(`Not yet applied - this would stop the running/waiting runs of ${args.emails.join(', ')} in automation "${automation.name}" (id ${automation._id}). They get no further steps and this cannot be undone. Call again with confirm: true once the user has agreed.`)
+          }
+          const result = await client.post(`/automations/${automationId}/exclude-contacts`, { emails: args.emails })
+          if (result.excluded === 0) {
+            return textResult('None of these contacts are currently running or waiting in this automation - nothing changed.')
+          }
+          return textResult(`Removed ${result.excluded} running/waiting run(s) from the automation.`)
         }
 
         if (!args.nodeId) {

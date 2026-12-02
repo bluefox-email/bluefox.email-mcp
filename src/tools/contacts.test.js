@@ -110,6 +110,61 @@ describe('get_contact', () => {
   })
 })
 
+describe('get_contact_activity', () => {
+  test('lists events newest first with their details and the next-page hint', async () => {
+    const { client, get_contact_activity: getContactActivity } = setup()
+    client.get.mockResolvedValue({
+      items: [
+        { type: 'click', createdAt: '2026-10-03T00:00:00.000Z', link: 'https://shop.test', emailName: 'Spring', emailType: 'campaign' },
+        { type: 'unsubscribe', createdAt: '2026-10-02T00:00:00.000Z', subscriberListName: 'Newsletter' },
+        { type: 'email', createdAt: '2026-10-01T00:00:00.000Z', status: 'sent', emailName: 'Spring', emailType: 'campaign' },
+        { type: 'open', createdAt: '2026-09-30T00:00:00.000Z' }
+      ],
+      next: '2026-09-30T00:00:00.000Z'
+    })
+
+    const result = await getContactActivity.handler({ email: 'a+b@example.com', limit: 4 })
+
+    expect(client.get).toHaveBeenCalledWith('/contacts/a%2Bb%40example.com/activity', { limit: 4, before: undefined })
+    expect(result.content[0].text).toBe(
+      'Activity for a+b@example.com, newest first:\n' +
+      '2026-10-03T00:00:00.000Z click - https://shop.test, campaign "Spring"\n' +
+      '2026-10-02T00:00:00.000Z unsubscribe - list "Newsletter"\n' +
+      '2026-10-01T00:00:00.000Z email - sent, campaign "Spring"\n' +
+      '2026-09-30T00:00:00.000Z open\n' +
+      '(older events exist - pass before=2026-09-30T00:00:00.000Z to see them)'
+    )
+  })
+
+  test('omits the next-page hint when there is nothing older', async () => {
+    const { client, get_contact_activity: getContactActivity } = setup()
+    client.get.mockResolvedValue({ items: [{ type: 'open', createdAt: '2026-09-30T00:00:00.000Z' }], next: null })
+
+    const result = await getContactActivity.handler({ email: 'a@example.com' })
+
+    expect(result.content[0].text).toBe('Activity for a@example.com, newest first:\n2026-09-30T00:00:00.000Z open')
+  })
+
+  test('reports when there is no activity', async () => {
+    const { client, get_contact_activity: getContactActivity } = setup()
+    client.get.mockResolvedValue({ items: [], next: null })
+
+    const result = await getContactActivity.handler({ email: 'a@example.com' })
+
+    expect(result.content[0].text).toBe('No activity found for a@example.com.')
+  })
+
+  test('reports when there is no activity before the given time', async () => {
+    const { client, get_contact_activity: getContactActivity } = setup()
+    client.get.mockResolvedValue({ items: [], next: null })
+
+    const result = await getContactActivity.handler({ email: 'a@example.com', before: '2026-01-01' })
+
+    expect(client.get).toHaveBeenCalledWith('/contacts/a%40example.com/activity', { limit: undefined, before: '2026-01-01' })
+    expect(result.content[0].text).toBe('No activity found for a@example.com before 2026-01-01.')
+  })
+})
+
 describe('update_contact', () => {
   test('updates email, name, tags, and custom fields', async () => {
     const { client, update_contact: updateContact } = setup()
