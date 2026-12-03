@@ -144,7 +144,7 @@ export function createProjectSetupTools ({ client, hosted }) {
         title: 'Send a synthetic test webhook event',
         description: 'Fires a synthetic event of the given type at this project\'s configured webhook URL, to confirm it\'s reachable and correctly signed.',
         inputSchema: {
-          type: z.enum(['bounce', 'complaint', 'open', 'click', 'pause-subscription', 'unsubscribe', 'subscribe', 'resubscribe', 'sent', 'failed'])
+          type: z.enum(['bounce', 'complaint', 'validation', 'open', 'click', 'pause-subscription', 'unsubscribe', 'subscribe', 'resubscribe', 'sent', 'failed'])
         }
       },
       handler: async (args) => {
