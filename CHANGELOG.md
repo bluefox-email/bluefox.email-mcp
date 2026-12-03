@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Tool names and input schemas are the public API: removing/renaming a tool or param,
 or making a param required, is a breaking change.
 
+## [0.5.2] - 2026-12-03
+
+### Added
+- `manage_webhook`: `validation` event flag, sent when SES Auto Validation skips a send to a low-confidence address. These are not counted as bounces. `test_webhook` accepts type `validation`.
+
 ## [0.5.1] - 2026-12-02
 
 ### Changed
