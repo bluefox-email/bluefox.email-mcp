@@ -33,3 +33,55 @@ jobs:
 
       - name: Publish to npm
         run: npm publish
+
+  publish-mcp-registry:
+    # Runs only after npm publish succeeded, so only on a version bump.
+    needs: build
+    runs-on: ubuntu-22.04
+    environment: mcp-registry-publish
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.23
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'master'
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+
+      - name: Set server.json version from package.json
+        run: |
+          VERSION="$(jq -r .version package.json)"
+          jq --arg v "$VERSION" '.version = $v | .packages[0].version = $v' server.json > server.tmp && mv server.tmp server.json
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Wait for the npm release to be visible
+        run: |
+          for i in $(seq 1 12); do
+            [ "$(npm view "@bluefox-email/mcp@${VERSION}" mcpName 2>/dev/null)" = "email.bluefox/mcp-server" ] && exit 0
+            sleep 10
+          done
+          echo "npm @bluefox-email/mcp@${VERSION} with mcpName not visible after 2 minutes" && exit 1
+
+      - name: Log in to the MCP Registry (bluefox.email domain)
+        env:
+          MCP_PRIVATE_KEY: ${{ secrets.MCP_PRIVATE_KEY }}
+        run: ./mcp-publisher login http --domain bluefox.email --private-key "$MCP_PRIVATE_KEY"
+
+      - name: Publish to the MCP Registry
+        run: ./mcp-publisher publish

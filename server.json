@@ -1,0 +1,47 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "email.bluefox/mcp-server",
+  "title": "BlueFox Email",
+  "description": "Send email campaigns and transactional emails, and manage contacts, lists, segments and automations",
+  "version": "0.5.3",
+  "websiteUrl": "https://bluefox.email/mcp",
+  "repository": {
+    "url": "https://github.com/bluefox-email/bluefox.email-mcp",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.bluefox.email/mcp"
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@bluefox-email/mcp",
+      "version": "0.5.3",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "BLUEFOX_PROJECT_ID",
+          "description": "Your BlueFox Email project ID, from Project Settings",
+          "isRequired": true
+        },
+        {
+          "name": "BLUEFOX_API_KEY",
+          "description": "Your BlueFox Email project API key, from Project Settings",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "BLUEFOX_BASE_URL",
+          "description": "BlueFox Email API base URL",
+          "isRequired": true,
+          "default": "https://api.bluefox.email"
+        }
+      ]
+    }
+  ]
+}
