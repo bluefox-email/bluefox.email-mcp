@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Tool names and input schemas are the public API: removing/renaming a tool or param,
 or making a param required, is a breaking change.
 
+## [0.5.3] - 2026-12-10
+
+### Added
+- Listed in the official MCP Registry as `email.bluefox/mcp-server` (`server.json`), with the remote server and this npm package. `package.json` has the matching `mcpName`, and every npm release now also publishes the listing from CI.
+
 ## [0.5.2] - 2026-12-03
 
 ### Added
