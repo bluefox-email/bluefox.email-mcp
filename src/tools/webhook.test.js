@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import { createWebhookTools } from './webhook.js'
 import { createFakeClient } from '../helpers/fakeClient.js'
+import { actionHandle } from '../helpers/actionHandle.js'
 
 function setup () {
   const client = createFakeClient()
-  const [manageWebhook] = createWebhookTools({ client })
+  const manageWebhook = actionHandle(createWebhookTools({ client }), { get: 'get_webhook', set: 'set_webhook', delete: 'delete_webhook' })
   return { client, manageWebhook }
 }
 

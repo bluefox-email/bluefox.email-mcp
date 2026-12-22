@@ -299,6 +299,7 @@ describe('get_email', () => {
           subject: 'Big discounts',
           status: 'scheduled',
           scheduledTo: '2026-08-01T08:00:00.000Z',
+          trackClicks: false,
           feeds: [{ url: 'https://example.com/feed.xml', feedType: 'json' }]
         }
       }
@@ -310,6 +311,7 @@ describe('get_email', () => {
 
     expect(text).toContain('(time zone: UTC)')
     expect(text).toContain('Web version: off')
+    expect(text).toContain('Click tracking: off')
     expect(text).toContain('- (no variableName): https://example.com/feed.xml (json), maxItems unlimited, required: no')
   })
 

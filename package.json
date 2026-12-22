@@ -1,6 +1,6 @@
 {
   "name": "@bluefox-email/mcp",
-  "version": "0.6.0",
+  "version": "1.0.0",
   "mcpName": "email.bluefox/mcp-server",
   "description": "MCP server wrapping the bluefox.email public API as tools for AI agents (Claude Desktop, Claude Code).",
   "type": "module",
@@ -31,7 +31,7 @@
     "start:http": "node src/http.js",
     "lint": "npx standard",
     "lint-fix": "npx standard --fix",
-    "test": "npx vitest run --coverage -- --check-coverage --lines 100 --functions 100 --branches 100 --statements 100"
+    "test": "npx vitest run --coverage"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",

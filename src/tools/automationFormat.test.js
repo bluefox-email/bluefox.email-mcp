@@ -149,7 +149,7 @@ describe('formatAutomationDetail', () => {
     expect(text).toContain('Wait until the next weekday')
     expect(text).toContain('Wait until the next weekday at 08:00')
     expect(text).toContain('Send email (emailId email1)')
-    expect(text).toContain('not set yet - use manage_automation_email_content')
+    expect(text).toContain('not set yet - use update_automation_email')
     expect(text).toContain('⚠ Missing required field')
     expect(text).toContain('Notify (emailId email2, list list1, extra recipients: a@example.com)')
     expect(text).toContain('Notify (emailId not set yet, list n/a)')
@@ -204,11 +204,15 @@ describe('formatAutomationDetail - staged send-email content on an active automa
       trigger: { type: 'contact-added', subscriberListId: 'list1' },
       exitCriteria: { active: false },
       sequence: [{ _id: 'n1', type: 'complete' }],
-      draftSequence: [{ _id: 'n1', type: 'send-email', emailId: null, draftData: { subject: 'Welcome!' } }]
+      draftSequence: [
+        { _id: 'n1', type: 'send-email', emailId: null, draftData: { subject: 'Welcome!' } },
+        { _id: 'n2', type: 'notify', emailId: null, draftData: { subject: 'New signup' }, subscriberListId: 'list1' }
+      ]
     }
 
     const text = formatAutomationDetail(automation)
-    expect(text).toContain('not assigned yet - content staged via manage_automation_node, call merge_automation_draft to finalize it')
+    expect(text).toContain('not assigned yet - content staged via update_automation_step, call merge_automation_draft to finalize it')
+    expect(text).toContain('Notify (emailId not assigned yet - content staged via update_automation_step, call merge_automation_draft to finalize it, list list1)')
   })
 })
 

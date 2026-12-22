@@ -2,6 +2,7 @@ import { describe, expect, test, vi, beforeEach } from 'vitest'
 import { createContactOpsTools } from './contactOps.js'
 import { createResolveId } from '../helpers/resolveId.js'
 import { createFakeClient } from '../helpers/fakeClient.js'
+import { actionHandle } from '../helpers/actionHandle.js'
 import fs from 'fs/promises'
 
 vi.mock('fs/promises', () => ({
@@ -13,7 +14,9 @@ function setup (extra = {}) {
   const { resolveIdOrRequired } = createResolveId(client)
   const tools = createContactOpsTools({ client, resolveIdOrRequired, ...extra })
   const byName = Object.fromEntries(tools.map(tool => [tool.name, tool]))
-  return { client, ...byName }
+  const bulkUpdate = actionHandle(tools, { delete: 'bulk_delete_contacts', add_tags: 'bulk_add_contact_tags', remove_tags: 'bulk_remove_contact_tags', add_to_suppression_list: 'bulk_suppress_contacts', subscribe_to_list: 'bulk_subscribe_contacts_to_list', unsubscribe_from_list: 'bulk_unsubscribe_contacts_from_list' })
+  const cleanContacts = actionHandle(tools, args => args.deleteContacts ? 'delete_suppressed_contacts' : 'find_suppressed_contacts')
+  return { client, ...byName, bulk_update_contacts: bulkUpdate, clean_contacts: cleanContacts }
 }
 
 beforeEach(() => {
@@ -21,6 +24,15 @@ beforeEach(() => {
 })
 
 describe('bulk_update_contacts', () => {
+  test('asks for triggerAutomations before subscribing to a list', async () => {
+    const { client, bulk_update_contacts: bulkUpdate } = setup()
+
+    const result = await bulkUpdate.handler({ emails: ['a@example.com'], action: 'subscribe_to_list', subscriberListId: 'list1' })
+
+    expect(client.post).not.toHaveBeenCalled()
+    expect(result.content[0].text).toBe('Nothing changed yet. Ask the user whether this list\'s automations should start for these contacts, then call again with triggerAutomations true or false.')
+  })
+
   test('deletes contacts', async () => {
     const { client, bulk_update_contacts: bulkUpdate } = setup()
     client.del.mockResolvedValue({})
@@ -76,9 +88,9 @@ describe('bulk_update_contacts', () => {
     const { client, bulk_update_contacts: bulkUpdate } = setup()
     client.post.mockResolvedValue({ imported: 1, alreadyOnList: 0, errors: [] })
 
-    const result = await bulkUpdate.handler({ emails: ['a@example.com'], action: 'subscribe_to_list', subscriberListId: 'list1' })
+    const result = await bulkUpdate.handler({ emails: ['a@example.com'], action: 'subscribe_to_list', subscriberListId: 'list1', triggerAutomations: true })
 
-    expect(client.post).toHaveBeenCalledWith('/subscriber-lists/list1/import', { contacts: [{ email: 'a@example.com' }] })
+    expect(client.post).toHaveBeenCalledWith('/subscriber-lists/list1/import', { contacts: [{ email: 'a@example.com' }], triggerAutomations: true })
     expect(result.content[0].text).toBe('Subscribed 1/1 contact(s).')
   })
 
@@ -86,7 +98,7 @@ describe('bulk_update_contacts', () => {
     const { client, bulk_update_contacts: bulkUpdate } = setup()
     client.post.mockResolvedValue({ imported: 1, alreadyOnList: 1, errors: [{ email: 'bad', message: 'Invalid email format' }] })
 
-    const result = await bulkUpdate.handler({ emails: ['a@example.com', 'b@example.com', 'bad'], action: 'subscribe_to_list', subscriberListId: 'list1' })
+    const result = await bulkUpdate.handler({ emails: ['a@example.com', 'b@example.com', 'bad'], action: 'subscribe_to_list', subscriberListId: 'list1', triggerAutomations: false })
 
     expect(result.content[0].text).toBe('Subscribed 1/3 contact(s). 1 were already on the list and kept their current status. Failed (1): bad: Invalid email format')
   })
@@ -96,7 +108,7 @@ describe('bulk_update_contacts', () => {
     client.post.mockImplementation((path, body) => Promise.resolve({ imported: body.contacts.length, alreadyOnList: 0, errors: [] }))
 
     const emails = Array.from({ length: 1200 }, (_, i) => `c${i}@example.com`)
-    const result = await bulkUpdate.handler({ emails, action: 'subscribe_to_list', subscriberListId: 'list1' })
+    const result = await bulkUpdate.handler({ emails, action: 'subscribe_to_list', subscriberListId: 'list1', triggerAutomations: false })
 
     expect(client.post).toHaveBeenCalledTimes(2)
     expect(result.content[0].text).toBe('Subscribed 1200/1200 contact(s).')
@@ -115,9 +127,9 @@ describe('bulk_update_contacts', () => {
     })
     client.post.mockResolvedValue({ imported: 1, alreadyOnList: 0, errors: [] })
 
-    const result = await bulkUpdate.handler({ emails: ['a@example.com', 'missing@example.com', 'broken@example.com'], action: 'subscribe_to_list', subscriberListId: 'list1' })
+    const result = await bulkUpdate.handler({ emails: ['a@example.com', 'missing@example.com', 'broken@example.com'], action: 'subscribe_to_list', subscriberListId: 'list1', triggerAutomations: false })
 
-    expect(client.post).toHaveBeenCalledWith('/subscriber-lists/list1/import', { contacts: [{ email: 'a@example.com' }] })
+    expect(client.post).toHaveBeenCalledWith('/subscriber-lists/list1/import', { contacts: [{ email: 'a@example.com' }], triggerAutomations: false })
     expect(result.content[0].text).toBe('Subscribed 1/3 contact(s). Failed (2): missing@example.com: no contact with this email - create it first; broken@example.com: Server error')
   })
 
@@ -163,7 +175,7 @@ describe('clean_contacts', () => {
     const result = await cleanContacts.handler({ reason: 'complaint' })
 
     expect(client.del).not.toHaveBeenCalled()
-    expect(result.content[0].text).toBe('2 contact(s) suppressed for "complaint": a@example.com, b@example.com. Pass deleteContacts: true to delete them.')
+    expect(result.content[0].text).toBe('2 contact(s) suppressed for "complaint": a@example.com, b@example.com. Use delete_suppressed_contacts to delete them.')
   })
 
   test('truncates the report beyond the shown maximum', async () => {

@@ -7,18 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Tool names and input schemas are the public API: removing/renaming a tool or param,
 or making a param required, is a breaking change.
 
-## [0.6.0] - 2026-12-22
+## [1.0.0] - 2026-12-22
+
+### Changed (breaking)
+- Every tool now does one task, so AI clients can tell reading from changing data. The tools that combined several actions are replaced (their `action`/`resource` param is gone):
+  - `manage_project_settings` → `get_project_settings`, `update_project_settings`
+  - `manage_design_system` → `get_design_system`, `set_design_system_overrides`, `reset_design_system_overrides`
+  - `manage_sending_setup` → `list_sending_domains`, `get_sending_domain`, `add_sending_domain`, `check_sending_domain_dns`, `delete_sending_domain`, `list_sender_identities`, `get_sender_identity`, `create_sender_identity`, `set_default_sender_identity`, `delete_sender_identity`, `list_sending_regions`
+  - `manage_webhook` → `get_webhook`, `set_webhook`, `delete_webhook`
+  - `manage_contact_fields_and_tags` → `list_contact_fields`, `create_contact_field`, `delete_contact_field`, `list_contact_tags`, `create_contact_tag`, `rename_contact_tag`, `delete_contact_tag`
+  - `manage_segment` → `list_segments`, `get_segment`, `create_segment`, `update_segment`, `delete_segment`
+  - `manage_suppression_list` → `list_suppression_list`, `add_to_suppression_list`, `remove_from_suppression_list`
+  - `manage_templates` → `list_templates`, `get_template`, `create_template`, `update_template`, `delete_template`
+  - `bulk_update_contacts` → `bulk_delete_contacts`, `bulk_add_contact_tags`, `bulk_remove_contact_tags`, `bulk_suppress_contacts`, `bulk_subscribe_contacts_to_list`, `bulk_unsubscribe_contacts_from_list`
+  - `clean_contacts` → `find_suppressed_contacts`, `delete_suppressed_contacts`
+  - `manage_automation` → `list_automations`, `get_automation`, `create_automation`, `rename_automation`, `delete_automation`
+  - `manage_automation_trigger` → `get_automation_trigger`, `set_automation_trigger`
+  - `manage_automation_exit_criteria` → `get_automation_exit_criteria`, `set_automation_exit_criteria`, `clear_automation_exit_criteria`
+  - `manage_automation_node` → `add_automation_step`, `update_automation_step`, `delete_automation_step`, `restore_automation_step`
+  - `manage_automation_email_content` → `list_automation_emails`, `get_automation_email`, `update_automation_email`
+  - `manage_automation_running_contacts` → `get_automation_step_counts`, `list_automation_step_contacts`, `exclude_automation_contacts`
+  - `manage_gallery` → `list_gallery_folders`, `list_gallery_images`, `create_gallery_folder`, `rename_gallery_folder`, `delete_gallery_folder`, `upload_gallery_image`, `rename_gallery_image`, `delete_gallery_image`
+- `bulk_subscribe_contacts_to_list` needs `triggerAutomations` (true/false) and asks the user first, like `import_contacts`.
 
 ### Added
+- Every tool has safety labels (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`). Export tools are read-only on the remote server, where they return the content instead of saving a file.
+- Clearer titles for the automation lifecycle tools (e.g. "Pause automation").
 - `get_contact_activity`: a contact's timeline in the project, newest first (emails sent, opens, clicks with the link, subscription changes, bounces/complaints), paged with `before`.
-- `manage_automation_running_contacts`: `exclude` action removes contacts (by `emails`) from an automation by stopping their running/waiting runs. Requires `confirm: true`, otherwise it only previews.
-- `manage_project_settings`: `removeBadge` turns the "Powered by bluefox.email" badge off (paying accounts only) or back on, and `get` shows whether it is shown.
+- `exclude_automation_contacts` removes contacts (by `emails`) from an automation by stopping their running/waiting runs. Requires `confirm: true`, otherwise it only previews.
+- `update_project_settings`: `removeBadge` turns the "Powered by bluefox.email" badge off (paying accounts only) or back on, and `get_project_settings` shows whether it is shown.
 
 ### Changed
 - `get_email` list mode takes `limit`/`skip` and says how to get the next page, instead of stopping at the first 30 emails.
 - The merge tag guidance now lists every helper, including `FORMAT_DATE`, `FORMAT_PRICE` and `GT`/`GTE`/`LT`/`LTE`/`NEQ`.
 - Email and automation stats show how many sends SES Auto Validation skipped; recipient lists flag `validationFailed` and `get_email_recipients`/`get_automation_stats` can filter by it.
-- `clean_contacts` accepts reason `validation`.
+- `find_suppressed_contacts`/`delete_suppressed_contacts` accept reason `validation`.
 - `import_contacts` works like the app's CSV import: each row can have a `status` in the same words the app understands (e.g. `subscribed`, `pending`, `unsubscribed`, `cleaned`, `bounce`, `complaint`), and the top-level `status` (ignored before) is the default for rows without one. Bounce/complaint contacts are added as unsubscribed and suppressed in the project; contacts already on the list get the new status, but are never set back to active. Importing to a list now needs `triggerAutomations` (true/false): the tool asks the user first instead of always starting the list's automations.
 - `send_triggered_email` says that suppressed or disposable recipients are skipped instead of failing the whole send.
 

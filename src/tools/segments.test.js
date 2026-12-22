@@ -6,7 +6,9 @@ import { createFakeClient } from '../helpers/fakeClient.js'
 function setup () {
   const client = createFakeClient()
   const { resolveIdOrRequired } = createResolveId(client)
-  const [manageSegment] = createSegmentTools({ client, resolveIdOrRequired })
+  const tools = Object.fromEntries(createSegmentTools({ client, resolveIdOrRequired }).map(tool => [tool.name, tool]))
+  const byAction = { list: 'list_segments', get: 'get_segment', create: 'create_segment', update: 'update_segment', delete: 'delete_segment' }
+  const manageSegment = { handler: args => tools[byAction[args.action]].handler(args) }
   return { client, manageSegment }
 }
 

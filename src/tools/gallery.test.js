@@ -4,6 +4,9 @@ import http from 'http'
 import net from 'net'
 import { createGalleryTools } from './gallery.js'
 import { createFakeClient } from '../helpers/fakeClient.js'
+import { actionHandle } from '../helpers/actionHandle.js'
+
+const GALLERY_TOOLS = { list_folders: 'list_gallery_folders', create_folder: 'create_gallery_folder', rename_folder: 'rename_gallery_folder', delete_folder: 'delete_gallery_folder', list_images: 'list_gallery_images', upload_image: 'upload_gallery_image', rename_image: 'rename_gallery_image', delete_image: 'delete_gallery_image' }
 
 vi.mock('fs/promises', () => ({
   default: { readFile: vi.fn() }
@@ -11,7 +14,7 @@ vi.mock('fs/promises', () => ({
 
 function setup () {
   const client = createFakeClient()
-  const [manageGallery] = createGalleryTools({ client })
+  const manageGallery = actionHandle(createGalleryTools({ client }), GALLERY_TOOLS)
   return { client, manageGallery }
 }
 
@@ -255,9 +258,10 @@ describe('manage_gallery', () => {
 
   test('remote upload_image refuses an imageUrl pointing at a private address and never mentions imagePath', async () => {
     const client = createFakeClient()
-    const [manageGallery] = createGalleryTools({ client, hosted: true })
+    const tools = createGalleryTools({ client, hosted: true })
+    const manageGallery = actionHandle(tools, GALLERY_TOOLS)
 
-    expect(manageGallery.config.description).not.toContain('imagePath')
+    expect(tools.find(tool => tool.name === 'upload_gallery_image').config.description).not.toContain('imagePath')
     await expect(manageGallery.handler({ action: 'upload_image' }))
       .rejects.toThrow('Provide exactly one of imageUrl or imageBase64.')
     await expect(manageGallery.handler({ action: 'upload_image', imageUrl: 'http://10.0.0.5/a.png' }))
@@ -274,7 +278,7 @@ describe('manage_gallery', () => {
     const checkSpy = vi.spyOn(net.BlockList.prototype, 'check').mockReturnValue(false)
     const client = createFakeClient()
     client.postForm.mockResolvedValue({ _id: 'i1', name: 'logo.png', url: 'https://cdn.example.com/logo.png' })
-    const [manageGallery] = createGalleryTools({ client, hosted: true })
+    const manageGallery = actionHandle(createGalleryTools({ client, hosted: true }), GALLERY_TOOLS)
 
     await manageGallery.handler({ action: 'upload_image', imageUrl: `http://127.0.0.1:${server.address().port}/logo.png` })
 

@@ -1,10 +1,11 @@
 import { z } from 'zod'
 import { textResult } from '../helpers/errors.js'
+import { splitTool } from './splitTool.js'
 
 const overrideSchema = z.object({
   category: z.enum(['variables', 'font', 'components']),
   key: z.string().describe('Depends on category: variables -> colors|fontStacks|images|links|texts, font -> resources|stacks, components -> buttons|texts|images|dividers.'),
-  name: z.string().describe('For variables/components, must match an existing entry\'s name in the base design system (see the "get" action\'s output).'),
+  name: z.string().describe('For variables/components, must match an existing entry\'s name in the base design system (see get_design_system).'),
   value: z.any().describe('Shape depends on category/key - e.g. a hex color string, a font stack string, or a style object for components.'),
   main: z.boolean().optional(),
   description: z.string().optional()
@@ -46,16 +47,10 @@ function formatDesignSystem (designSystem) {
 
 export function createDesignSystemTools ({ client }) {
   return [
-    {
-      name: 'manage_design_system',
-      config: {
-        title: 'Get or override the project\'s design system',
-        description: 'Reads the project\'s design system (colors, fonts, images, links, text/button/divider styles used in emails - shown in the app as "Email Theme"), or overrides/resets specific values. This cannot switch to a different design system or create a new one - only override pieces of the one the project already has.',
-        inputSchema: {
-          action: z.enum(['get', 'set_overrides', 'reset_overrides']),
-          setOverrides: z.array(overrideSchema).optional().describe('set_overrides only.'),
-          resetOverrides: z.array(resetSchema).optional().describe('reset_overrides only - reverts each named value back to the design system\'s base value.')
-        }
+    ...splitTool({
+      inputSchema: {
+        setOverrides: z.array(overrideSchema).optional(),
+        resetOverrides: z.array(resetSchema).optional()
       },
       handler: async (args) => {
         const list = await client.get('/design-systems', { limit: 1 })
@@ -77,6 +72,27 @@ export function createDesignSystemTools ({ client }) {
         const verb = args.action === 'set_overrides' ? 'Applied' : 'Reset'
         return textResult(`${verb} the design system override(s).\n${formatDesignSystem(result)}`)
       }
-    }
+    }, [
+      {
+        name: 'get_design_system',
+        title: 'Get the project\'s design system',
+        description: 'Shows the project\'s design system - colors, fonts, images, links, and text/button/divider styles used in emails (shown in the app as "Email Theme") - including which values are overridden.',
+        fixed: { action: 'get' }
+      },
+      {
+        name: 'set_design_system_overrides',
+        title: 'Override design system values',
+        description: 'Overrides specific values of the project\'s design system (colors, fonts, images, links, text/button/divider styles). Use get_design_system first to see the names. This cannot switch to a different design system or create a new one - only override pieces of the one the project already has.',
+        fixed: { action: 'set_overrides' },
+        params: { setOverrides: z.array(overrideSchema).describe('The values to override.') }
+      },
+      {
+        name: 'reset_design_system_overrides',
+        title: 'Reset design system overrides',
+        description: 'Reverts overridden design system values back to the design system\'s base values.',
+        fixed: { action: 'reset_overrides' },
+        params: { resetOverrides: z.array(resetSchema).describe('The values to revert to the base value.') }
+      }
+    ])
   ]
 }

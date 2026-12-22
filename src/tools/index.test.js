@@ -4,7 +4,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createBluefoxClient } from '../helpers/bluefoxClient.js'
 import { createResolveId } from '../helpers/resolveId.js'
-import { registerTools, registerHostedTools } from './index.js'
+import { registerTools, registerHostedTools, collectTools } from './index.js'
+import { ANNOTATED_TOOLS, toolAnnotations } from './annotations.js'
 
 // Spins up the real McpServer (every tool registered exactly as index.js would) and a real Client connected over
 // the SDK's in-memory transport pair - this is the one test that would catch a broken Zod schema registration,
@@ -47,6 +48,34 @@ describe('MCP server smoke test', () => {
       'create_transactional_email',
       'send_transactional_email'
     ]))
+  })
+
+  test('labels every tool as read-only, additive or destructive', async () => {
+    const { tools } = await client.listTools()
+
+    expect(tools.map(tool => tool.name).sort()).toEqual([...ANNOTATED_TOOLS].sort())
+    for (const tool of tools) {
+      expect(tool.title).toBeTruthy()
+      expect(tool.annotations).toEqual({ readOnlyHint: expect.any(Boolean), destructiveHint: expect.any(Boolean), idempotentHint: expect.any(Boolean), openWorldHint: expect.any(Boolean) })
+    }
+    const byName = Object.fromEntries(tools.map(tool => [tool.name, tool.annotations]))
+    expect(byName.list_segments).toEqual({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false })
+    expect(byName.create_segment).toEqual({ readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false })
+    expect(byName.delete_segment).toEqual({ readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false })
+    expect(byName.send_transactional_email.openWorldHint).toBe(true)
+    expect(byName.export_contacts.readOnlyHint).toBe(false)
+  })
+
+  test('has no tool that both reads and changes data through an action switch', () => {
+    const stub = new Proxy(() => {}, { get: () => stub, apply: () => stub })
+    const tools = collectTools({ client: stub, resolveIdOrRequired: stub, resolveIdOptional: stub, resolveId: stub })
+
+    const mixed = tools.filter(tool => tool.config.inputSchema?.action && !toolAnnotations(tool.name).readOnlyHint)
+    expect(mixed.map(tool => tool.name)).toEqual([])
+  })
+
+  test('refuses to label an unknown tool', () => {
+    expect(() => toolAnnotations('manage_segment')).toThrow('No annotations for tool "manage_segment"')
   })
 
   test('calling create_campaign end-to-end returns a plain-language success message, not raw JSON', async () => {
@@ -123,9 +152,16 @@ describe('MCP server in hosted mode', () => {
     vi.restoreAllMocks()
   })
 
+  test('labels the export tools read-only, since they return the content instead of saving a file', async () => {
+    const { tools } = await client.listTools()
+
+    expect(tools.find(tool => tool.name === 'export_contacts').annotations.readOnlyHint).toBe(true)
+    expect(tools.find(tool => tool.name === 'delete_segment').annotations.destructiveHint).toBe(true)
+  })
+
   test('hides the params that read or write files on the server', async () => {
     const { tools } = await client.listTools()
-    const gallery = tools.find(tool => tool.name === 'manage_gallery')
+    const gallery = tools.find(tool => tool.name === 'upload_gallery_image')
     const campaign = tools.find(tool => tool.name === 'create_campaign')
 
     expect(gallery.inputSchema.properties.imagePath).toBeUndefined()
@@ -143,7 +179,7 @@ describe('MCP server in hosted mode', () => {
       expect(JSON.stringify(tool)).not.toMatch(/imagePath|chamaileonJsonPath|chamaileonJsonOutputPath/)
     }
     expect(tools.find(tool => tool.name === 'create_campaign').inputSchema.properties.chamaileonJson.description).toMatch(/^A Chamaileon \(visual editor\) JSON document given inline.*ask them to attach it in the chat/)
-    expect(tools.find(tool => tool.name === 'manage_gallery').inputSchema.properties.imageBase64.description).toContain('if the user has an image file, ask them to attach it')
+    expect(tools.find(tool => tool.name === 'upload_gallery_image').inputSchema.properties.imageBase64.description).toContain('if the user has an image file, ask them to attach it')
   })
 
   test('describes the export tools as returning the content in the reply', async () => {

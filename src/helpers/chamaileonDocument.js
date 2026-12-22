@@ -20,7 +20,7 @@ export const chamaileonInputSchema = {
     'Personalization: {"type":"loop","attrs":{"expression":"news.item limit=5 skip=0"},"children":[elements]} repeats its children per feed item (use {{this.title}} inside; add the feed with the feeds param), and {"type":"conditional","children":[{"type":"branch","attrs":{"type":"if","expression":"(EQ contact.plan \\"pro\\")"},"children":[elements]},{"type":"branch","attrs":{"type":"else"},"children":[elements]}]} (branch type if, else-if or else). block-level-loop and block-level-conditional work the same but sit directly in body and wrap whole fullwidth elements. ' +
     'To give conditional branches different backgrounds, put a box with the background in each branch: the generator can apply the first branch\'s fullwidth colors to all branches. ' +
     'Nesting: body holds only fullwidth and block-level-*; fullwidth, box, column, loop and branch hold elements; multicolumn holds only column; conditional holds only branch. ' +
-    'Colors, fonts and images can use a design system variable, e.g. "color":{"reference":"name","default":"#111111"} (see manage_design_system). ' +
+    'Colors, fonts and images can use a design system variable, e.g. "color":{"reference":"name","default":"#111111"} (see get_design_system). ' +
     'Style values are CSS strings with px units; any eid and style/attrs key left out gets the editor\'s default, so only set what you want to change. Merge tags like {{contact.name}} and {{unsubscribeLink}} work in text and links; quote strings in them with single quotes, e.g. {{DEFAULT contact.url \'https://..\'}}.')
 }
 

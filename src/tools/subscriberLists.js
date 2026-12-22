@@ -25,7 +25,7 @@ const signupFormSchema = {
   successFontColor: z.string().optional(),
   successFontSize: z.string().optional(),
   contactFields: z.array(z.object({
-    name: z.string().describe('The custom contact field\'s name - use manage_contact_fields_and_tags (action: list) to see what exists on the project.'),
+    name: z.string().describe('The custom contact field\'s name - use list_contact_fields to see what exists on the project.'),
     show: z.boolean().optional().describe('Whether this field appears on the form. Defaults to false (hidden) the first time a field is configured.'),
     required: z.boolean().optional(),
     placeholder: z.string().optional(),

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { textResult, ResolveError } from '../helpers/errors.js'
+import { splitTool } from './splitTool.js'
 
 function formatDnsRecord (record) {
   return `${record.type} ${record.name} -> ${record.value}${record.priority ? ` (priority ${record.priority})` : ''}`
@@ -62,29 +63,21 @@ async function resolveSenderIdentityId (client, { senderIdentityId, senderIdenti
 }
 
 export function createSendingSetupTools ({ client }) {
+  const domain = { domainId: true, domain: true, region: true }
+  const senderIdentity = { senderIdentityId: true, senderIdentityEmail: true }
   return [
-    {
-      name: 'manage_sending_setup',
-      config: {
-        title: 'Manage sending domains, sender identities, and regions',
-        description: 'Lists, adds, checks DNS verification for, removes, or sets the default of the domains and sender identities emails are sent from, and lists the AWS regions this project can send from. A sender identity\'s email address domain must already be added and DKIM-verified before it can be created. There is no separate "default" flag - the first sender identity in the list is the default; use set_default to change which one that is. Domain create/check_dns/delete are not available on BYO AWS SES projects - listing domains, sender identity actions, and listing regions work on any project type. Regions only support the "list" action.',
-        inputSchema: {
-          resource: z.enum(['domain', 'sender_identity', 'region']),
-          action: z.enum(['list', 'get', 'create', 'delete', 'check_dns', 'set_default']).describe('get returns full per-record DNS status for one domain, or full detail for one sender identity - use when list\'s compact summary isn\'t enough. check_dns is domain-only - re-checks DNS records and can auto-create a default sender identity once DKIM passes. set_default is sender_identity-only - moves it to the front of the list. Regions only support list.'),
-          domainId: z.string().optional().describe('For domain delete/check_dns - alternative to domain (list never exposes an id, so either works).'),
-          senderIdentityId: z.string().optional().describe('For sender_identity delete/set_default - alternative to senderIdentityEmail (list never exposes an id, so either works).'),
-          domain: z.string().optional().describe('domain create, or as an alternative to domainId for delete/check_dns - matched by exact domain string (plus region, if the same domain exists in more than one).'),
-          region: z.string().optional().describe('Required for domain/sender_identity create - an AWS region this project is set up to send from. Use resource: "region", action: "list" to see valid values first. Also used to disambiguate domain when resolving by name.'),
-          email: z.string().optional().describe('sender_identity create only - the from-address to send as. Its domain must already be a verified domain in the given region.'),
-          senderIdentityEmail: z.string().optional().describe('For sender_identity delete/set_default, as an alternative to senderIdentityId - matched by exact email.'),
-          name: z.string().optional().describe('sender_identity create only - a display name for the sender.')
-        }
+    ...splitTool({
+      inputSchema: {
+        domainId: z.string().optional().describe('Alternative to domain (the domain list never shows ids, so either works).'),
+        senderIdentityId: z.string().optional().describe('Alternative to senderIdentityEmail (the sender identity list never shows ids, so either works).'),
+        domain: z.string().optional().describe('Alternative to domainId - matched by exact domain string (plus region, if the same domain exists in more than one).'),
+        region: z.string().optional().describe('Used to tell apart the same domain in more than one region.'),
+        email: z.string().optional().describe('The from-address to send as. Its domain must already be a verified domain in the given region.'),
+        senderIdentityEmail: z.string().optional().describe('Alternative to senderIdentityId - matched by exact email.'),
+        name: z.string().optional().describe('A display name for the sender.')
       },
       handler: async (args) => {
         if (args.resource === 'region') {
-          if (args.action !== 'list') {
-            return textResult('Only the "list" action is supported for regions.')
-          }
           const result = await client.get('/regions')
           if (!result.regions?.length) {
             return textResult('No sending regions are configured for this project yet.')
@@ -111,7 +104,7 @@ export function createSendingSetupTools ({ client }) {
           if (args.resource === 'domain') {
             const result = await client.post('/domains', { domain: args.domain, region: args.region })
             const dns = formatRequiredDns(result.requiredDns)
-            return textResult(`Added domain "${result.domain}" (id ${result._id}). Add these DNS records, then use check_dns to verify:\n${dns}`)
+            return textResult(`Added domain "${result.domain}" (id ${result._id}). Add these DNS records, then use check_sending_domain_dns to verify:\n${dns}`)
           }
           const result = await client.post('/sender-identities', { email: args.email, name: args.name, region: args.region })
           return textResult(`Added sender identity: ${formatSenderIdentityDetail(result)}`)
@@ -154,6 +147,81 @@ export function createSendingSetupTools ({ client }) {
         await client.del(`${resourcePath}/${id}`)
         return textResult(args.resource === 'domain' ? 'Deleted the domain.' : 'Deleted the sender identity.')
       }
-    }
+    }, [
+      {
+        name: 'list_sending_domains',
+        title: 'List sending domains',
+        description: 'Lists the domains this project sends from, with their DNS verification status.',
+        fixed: { resource: 'domain', action: 'list' }
+      },
+      {
+        name: 'get_sending_domain',
+        title: 'Get a sending domain',
+        description: 'Shows the full per-record DNS status for one sending domain - use when list_sending_domains\' summary isn\'t enough.',
+        fixed: { resource: 'domain', action: 'get' },
+        params: domain
+      },
+      {
+        name: 'add_sending_domain',
+        title: 'Add a sending domain',
+        description: 'Adds a domain to send from and returns the DNS records to set for it. Not available on BYO AWS SES projects.',
+        fixed: { resource: 'domain', action: 'create' },
+        params: { domain: 'The domain to add, e.g. "example.com".', region: 'Required - an AWS region this project is set up to send from. Use list_sending_regions to see valid values first.' }
+      },
+      {
+        name: 'check_sending_domain_dns',
+        title: 'Check a sending domain\'s DNS',
+        description: 'Re-checks a sending domain\'s DNS records. Once DKIM passes, a default sender identity can be created for it automatically. Not available on BYO AWS SES projects.',
+        fixed: { resource: 'domain', action: 'check_dns' },
+        params: domain
+      },
+      {
+        name: 'delete_sending_domain',
+        title: 'Delete a sending domain',
+        description: 'Removes a sending domain. Not available on BYO AWS SES projects.',
+        fixed: { resource: 'domain', action: 'delete' },
+        params: domain
+      },
+      {
+        name: 'list_sender_identities',
+        title: 'List sender identities',
+        description: 'Lists the from-addresses (sender identities) this project sends as. The first one is the default.',
+        fixed: { resource: 'sender_identity', action: 'list' }
+      },
+      {
+        name: 'get_sender_identity',
+        title: 'Get a sender identity',
+        description: 'Shows full detail for one sender identity.',
+        fixed: { resource: 'sender_identity', action: 'get' },
+        params: senderIdentity
+      },
+      {
+        name: 'create_sender_identity',
+        title: 'Create a sender identity',
+        description: 'Adds a from-address to send as. Its email address domain must already be added and DKIM-verified in the given region.',
+        fixed: { resource: 'sender_identity', action: 'create' },
+        params: { email: true, name: true, region: 'Required - an AWS region this project is set up to send from. Use list_sending_regions to see valid values first.' }
+      },
+      {
+        name: 'set_default_sender_identity',
+        title: 'Set the default sender identity',
+        description: 'Makes a sender identity the default - the one emails are sent from when they don\'t name one. There is no separate "default" flag: this moves it to the front of the list.',
+        fixed: { resource: 'sender_identity', action: 'set_default' },
+        params: senderIdentity
+      },
+      {
+        name: 'delete_sender_identity',
+        title: 'Delete a sender identity',
+        description: 'Removes a sender identity.',
+        fixed: { resource: 'sender_identity', action: 'delete' },
+        params: senderIdentity
+      },
+      {
+        name: 'list_sending_regions',
+        title: 'List sending regions',
+        description: 'Lists the AWS regions this project can send from.',
+        fixed: { resource: 'region', action: 'list' }
+      }
+    ])
   ]
 }

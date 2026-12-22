@@ -6,7 +6,7 @@ import { formatCondition } from './segments.js'
 const customFieldsSchema = z.record(z.any()).optional().describe('Custom contact field values, keyed by field name (e.g. {"plan": "pro"}) - a name that is not already a registered custom field on this project is silently dropped, not an error.')
 
 // Contacts have no built-in "name" attribute - it only persists once a custom field literally called "name"
-// is registered (see manage_contact_fields_and_tags). Auto-register it on first use so this just works, instead
+// is registered (see create_contact_field). Auto-register it on first use so this just works, instead
 // of silently no-op'ing like any other unregistered custom field would.
 async function ensureNameField (client) {
   const fields = await client.get('/contacts/fields')

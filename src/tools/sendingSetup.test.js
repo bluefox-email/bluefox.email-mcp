@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import { createSendingSetupTools } from './sendingSetup.js'
 import { createFakeClient } from '../helpers/fakeClient.js'
+import { actionHandle } from '../helpers/actionHandle.js'
 
 function setup () {
   const client = createFakeClient()
-  const [manageSendingSetup] = createSendingSetupTools({ client })
+  const manageSendingSetup = actionHandle(createSendingSetupTools({ client }), args => ({ domain: { list: 'list_sending_domains', get: 'get_sending_domain', create: 'add_sending_domain', check_dns: 'check_sending_domain_dns', delete: 'delete_sending_domain' }, sender_identity: { list: 'list_sender_identities', get: 'get_sender_identity', create: 'create_sender_identity', set_default: 'set_default_sender_identity', delete: 'delete_sender_identity' }, region: { list: 'list_sending_regions' } })[args.resource][args.action])
   return { client, manageSendingSetup }
 }
 
@@ -120,7 +121,7 @@ describe('manage_sending_setup - domains', () => {
     client.post.mockResolvedValue({ _id: 'domain123', domain: 'example.com' })
 
     const result = await manageSendingSetup.handler({ resource: 'domain', action: 'create', domain: 'example.com', region: 'us-east-1' })
-    expect(result.content[0].text).toBe('Added domain "example.com" (id domain123). Add these DNS records, then use check_dns to verify:\n')
+    expect(result.content[0].text).toBe('Added domain "example.com" (id domain123). Add these DNS records, then use check_sending_domain_dns to verify:\n')
   })
 
   test('check_dns reports verified', async () => {
@@ -397,12 +398,5 @@ describe('manage_sending_setup - regions', () => {
 
     const result = await manageSendingSetup.handler({ resource: 'region', action: 'list' })
     expect(result.content[0].text).toBe('No sending regions are configured for this project yet.')
-  })
-
-  test('rejects a non-list action', async () => {
-    const { manageSendingSetup } = setup()
-
-    const result = await manageSendingSetup.handler({ resource: 'region', action: 'create' })
-    expect(result.content[0].text).toBe('Only the "list" action is supported for regions.')
   })
 })

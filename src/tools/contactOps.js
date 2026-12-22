@@ -4,6 +4,7 @@ import path from 'path'
 import { z } from 'zod'
 import { textResult } from '../helpers/errors.js'
 import { extractCustomFields } from '../helpers/contactFields.js'
+import { splitTool } from './splitTool.js'
 
 const MAX_FAILURES_SHOWN = 10
 const IMPORT_BATCH_SIZE = 1000
@@ -49,18 +50,13 @@ export function createContactOpsTools ({ client, resolveIdOrRequired, hosted }) 
   }
 
   return [
-    {
-      name: 'bulk_update_contacts',
-      config: {
-        title: 'Bulk update contacts',
-        description: 'Applies one action to many contacts at once (by email), one at a time so a failure on one does not stop the rest. subscribe_to_list works like the app\'s bulk "assign to list": it only acts on existing contacts (an email with no contact is reported as failed, not created), and contacts not yet on the list are added as active, skipping double opt-in (no verification email), so only use it for people who already agreed to receive emails. Contacts already on the list keep their current status, so it cannot resubscribe anyone who unsubscribed - use add_list_subscriber for that.',
-        inputSchema: {
-          emails: z.array(z.string()).describe('The contacts to act on.'),
-          action: z.enum(['delete', 'add_tags', 'remove_tags', 'add_to_suppression_list', 'subscribe_to_list', 'unsubscribe_from_list']),
-          tags: z.array(z.string()).optional().describe('Required for add_tags/remove_tags.'),
-          subscriberListId: z.string().optional().describe('Required for subscribe_to_list/unsubscribe_from_list.'),
-          subscriberListName: z.string().optional().describe('Required for subscribe_to_list/unsubscribe_from_list, if the id is not already known - looked up automatically.')
-        }
+    ...splitTool({
+      inputSchema: {
+        emails: z.array(z.string()).describe('The contacts to act on.'),
+        tags: z.array(z.string()).optional(),
+        subscriberListId: z.string().optional(),
+        subscriberListName: z.string().optional().describe('The list, by name - looked up automatically. Provide this if you do not already have the id.'),
+        triggerAutomations: z.boolean().optional().describe('Required: whether the list\'s automations start for the contacts newly added to it. Ask the user - do not decide this yourself.')
       },
       handler: async (args) => {
         let listId
@@ -75,6 +71,9 @@ export function createContactOpsTools ({ client, resolveIdOrRequired, hosted }) 
         }
 
         if (args.action === 'subscribe_to_list') {
+          if (args.triggerAutomations === undefined) {
+            return textResult('Nothing changed yet. Ask the user whether this list\'s automations should start for these contacts, then call again with triggerAutomations true or false.')
+          }
           let imported = 0
           let alreadyOnList = 0
           const failures = []
@@ -89,7 +88,7 @@ export function createContactOpsTools ({ client, resolveIdOrRequired, hosted }) 
           }
           for (let index = 0; index < existingEmails.length; index += IMPORT_BATCH_SIZE) {
             const contacts = existingEmails.slice(index, index + IMPORT_BATCH_SIZE).map(email => ({ email }))
-            const result = await client.post(`/subscriber-lists/${listId}/import`, { contacts })
+            const result = await client.post(`/subscriber-lists/${listId}/import`, { contacts, triggerAutomations: args.triggerAutomations })
             imported += result.imported
             alreadyOnList += result.alreadyOnList
             failures.push(...result.errors.map(error => ({ email: error.email, reason: error.message })))
@@ -128,16 +127,53 @@ export function createContactOpsTools ({ client, resolveIdOrRequired, hosted }) 
         const { succeeded, failures } = await runPerContact(args.emails, action)
         return formatBatchResult(verb, args.emails.length, succeeded, failures)
       }
-    },
-    {
-      name: 'clean_contacts',
-      config: {
-        title: 'Clean up bounced or complained contacts',
-        description: 'Finds contacts already on the project suppression list for a given reason (bounce, complaint, or validation - addresses SES Auto Validation flagged as likely undeliverable) and, if requested, deletes them. Without deleteContacts, just reports who would be affected.',
-        inputSchema: {
-          reason: z.enum(['bounce', 'complaint', 'validation']),
-          deleteContacts: z.boolean().optional().describe('Defaults to false (report only). Pass true to actually delete the matching contacts.')
-        }
+    }, [
+      {
+        name: 'bulk_delete_contacts',
+        title: 'Delete many contacts',
+        description: 'Deletes many contacts at once (by email) and removes them from every list. A failure on one does not stop the rest.',
+        fixed: { action: 'delete' },
+        params: { emails: true }
+      },
+      {
+        name: 'bulk_add_contact_tags',
+        title: 'Tag many contacts',
+        description: 'Adds tags to many contacts at once (by email), keeping their other tags. A failure on one does not stop the rest.',
+        fixed: { action: 'add_tags' },
+        params: { emails: true, tags: z.array(z.string()).describe('The tags to add.') }
+      },
+      {
+        name: 'bulk_remove_contact_tags',
+        title: 'Untag many contacts',
+        description: 'Removes tags from many contacts at once (by email), keeping their other tags. A failure on one does not stop the rest.',
+        fixed: { action: 'remove_tags' },
+        params: { emails: true, tags: z.array(z.string()).describe('The tags to remove.') }
+      },
+      {
+        name: 'bulk_suppress_contacts',
+        title: 'Suppress many contacts',
+        description: 'Adds many emails to this project\'s suppression list at once, which blocks all future sends to them from this project. A failure on one does not stop the rest.',
+        fixed: { action: 'add_to_suppression_list' },
+        params: { emails: true }
+      },
+      {
+        name: 'bulk_subscribe_contacts_to_list',
+        title: 'Subscribe many contacts to a list',
+        description: 'Works like the app\'s bulk "assign to list": it only acts on existing contacts (an email with no contact is reported as failed, not created), and contacts not yet on the list are added as active, skipping double opt-in (no verification email), so only use it for people who already agreed to receive emails. Contacts already on the list keep their current status, so it cannot resubscribe anyone who unsubscribed - use add_list_subscriber for that. Always ask the user whether the list\'s automations should start for these contacts and pass triggerAutomations - never choose it yourself.',
+        fixed: { action: 'subscribe_to_list' },
+        params: { emails: true, ...{ subscriberListId: true, subscriberListName: true }, triggerAutomations: true }
+      },
+      {
+        name: 'bulk_unsubscribe_contacts_from_list',
+        title: 'Unsubscribe many contacts from a list',
+        description: 'Unsubscribes many contacts from one subscriber list at once (by email). Their other lists are not affected. A failure on one does not stop the rest.',
+        fixed: { action: 'unsubscribe_from_list' },
+        params: { emails: true, ...{ subscriberListId: true, subscriberListName: true } }
+      }
+    ]),
+    ...splitTool({
+      inputSchema: {
+        reason: z.enum(['bounce', 'complaint', 'validation'])
       },
       handler: async (args) => {
         const list = await client.get('/suppression-list', { filter: { reason: args.reason }, limit: 'unlimited' })
@@ -148,7 +184,7 @@ export function createContactOpsTools ({ client, resolveIdOrRequired, hosted }) 
 
         if (!args.deleteContacts) {
           const shown = emails.slice(0, MAX_FAILURES_SHOWN).join(', ')
-          return textResult(`${list.count} contact(s) suppressed for "${args.reason}": ${shown}${emails.length > MAX_FAILURES_SHOWN ? ', ...' : ''}. Pass deleteContacts: true to delete them.`)
+          return textResult(`${list.count} contact(s) suppressed for "${args.reason}": ${shown}${emails.length > MAX_FAILURES_SHOWN ? ', ...' : ''}. Use delete_suppressed_contacts to delete them.`)
         }
 
         const { succeeded, failures } = await runPerContact(emails, email => client.del(`/contacts/${encodeURIComponent(email)}`).catch(err => {
@@ -160,7 +196,22 @@ export function createContactOpsTools ({ client, resolveIdOrRequired, hosted }) 
         }))
         return formatBatchResult('Deleted', emails.length, succeeded, failures)
       }
-    },
+    }, [
+      {
+        name: 'find_suppressed_contacts',
+        title: 'Find bounced or complained contacts',
+        description: 'Lists the emails on the project suppression list for one reason: bounce, complaint, or validation (addresses SES Auto Validation flagged as likely undeliverable). Use delete_suppressed_contacts to delete those contacts.',
+        fixed: { deleteContacts: false },
+        params: { reason: true }
+      },
+      {
+        name: 'delete_suppressed_contacts',
+        title: 'Delete bounced or complained contacts',
+        description: 'Deletes every contact whose email is on the project suppression list for one reason: bounce, complaint, or validation (addresses SES Auto Validation flagged as likely undeliverable). Use find_suppressed_contacts first to see who that is.',
+        fixed: { deleteContacts: true },
+        params: { reason: true }
+      }
+    ]),
     {
       name: 'export_contacts',
       config: {

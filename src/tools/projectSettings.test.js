@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import { createProjectSettingsTools } from './projectSettings.js'
+import { actionHandle } from '../helpers/actionHandle.js'
 import { createFakeClient } from '../helpers/fakeClient.js'
 
 function setup () {
   const client = createFakeClient()
-  const [manageProjectSettings] = createProjectSettingsTools({ client })
+  const manageProjectSettings = actionHandle(createProjectSettingsTools({ client }), { get: 'get_project_settings', update: 'update_project_settings' })
   return { client, manageProjectSettings }
 }
 

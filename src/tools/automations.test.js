@@ -5,12 +5,19 @@ import path from 'path'
 import { createAutomationTools } from './automations.js'
 import { createResolveId } from '../helpers/resolveId.js'
 import { createFakeClient } from '../helpers/fakeClient.js'
+import { actionHandle } from '../helpers/actionHandle.js'
 
 function setup () {
   const client = createFakeClient()
   const { resolveIdOrRequired, resolveIdOptional } = createResolveId(client)
   const tools = createAutomationTools({ client, resolveIdOrRequired, resolveIdOptional })
   const byName = Object.fromEntries(tools.map(tool => [tool.name, tool]))
+  byName.manage_automation = actionHandle(tools, { list: 'list_automations', get: 'get_automation', create: 'create_automation', update_name: 'rename_automation', delete: 'delete_automation' })
+  byName.manage_automation_trigger = actionHandle(tools, { get: 'get_automation_trigger', set: 'set_automation_trigger' })
+  byName.manage_automation_exit_criteria = actionHandle(tools, { get: 'get_automation_exit_criteria', set: 'set_automation_exit_criteria', clear: 'clear_automation_exit_criteria' })
+  byName.manage_automation_node = actionHandle(tools, { add: 'add_automation_step', update: 'update_automation_step', delete: 'delete_automation_step', restore: 'restore_automation_step' })
+  byName.manage_automation_email_content = actionHandle(tools, { list: 'list_automation_emails', get: 'get_automation_email', update: 'update_automation_email' })
+  byName.manage_automation_running_contacts = actionHandle(tools, { counts: 'get_automation_step_counts', list: 'list_automation_step_contacts', exclude: 'exclude_automation_contacts' })
   return { client, tools, byName }
 }
 
