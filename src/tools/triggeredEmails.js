@@ -86,7 +86,7 @@ export function createTriggeredEmailTools ({ client, resolveIdOrRequired, resolv
         inputSchema: {
           triggeredEmailId: z.string().optional(),
           triggeredEmailName: z.string().optional().describe('The triggered email to send, by name - looked up automatically. Provide this if you do not already have the id.'),
-          recipients: z.array(z.string()).optional().describe('Specific email addresses to send to instead of the whole subscriber list. Each must be an active subscriber on the triggered email\'s list - any other address is skipped and gets nothing. Omit to send to every active subscriber on the triggered email\'s own list.'),
+          recipients: z.array(z.string()).optional().describe('Specific email addresses to send to instead of the whole subscriber list. Each must be an active subscriber on the triggered email\'s list - any other address, and any suppressed or disposable address, is skipped and gets nothing. Fails only if every address is suppressed or disposable. Omit to send to every active subscriber on the triggered email\'s own list.'),
           data: z.record(z.any()).optional().describe('Template variables to render into the email body.'),
           attachments: z.array(z.object({
             filename: z.string(),
@@ -116,7 +116,7 @@ export function createTriggeredEmailTools ({ client, resolveIdOrRequired, resolv
 
         await client.post('/send-triggered', body)
         if (args.recipients) {
-          return textResult(`Queued the triggered email for ${args.recipients.length} address(es). Only the ones that are active subscribers on the email's subscriber list receive it - any other address is skipped.`)
+          return textResult(`Queued the triggered email for ${args.recipients.length} address(es). Only the ones that are active subscribers on the email's subscriber list receive it - any other address, and any suppressed or disposable one, is skipped.`)
         }
         return textResult('Queued the triggered email for every active subscriber on its subscriber list.')
       }

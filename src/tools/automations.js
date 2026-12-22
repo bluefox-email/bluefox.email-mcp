@@ -625,6 +625,7 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
           opened: z.boolean().optional().describe('recipients - did/did not open this email.'),
           clicked: z.boolean().optional().describe('recipients - did/did not click a link in this email.'),
           bounced: z.boolean().optional().describe('recipients.'),
+          validationFailed: z.boolean().optional().describe('recipients - SES Auto Validation skipped the send as likely undeliverable.'),
           unsubscribed: z.boolean().optional().describe('recipients - unsubscribed via this email\'s link.'),
           limit: z.number().optional().describe('recipients - max per page. Defaults to 10, capped at 30.'),
           skip: z.number().optional().describe('recipients - for pagination.')
@@ -676,7 +677,7 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
         }
 
         const filter = {}
-        for (const field of ['email', 'status', 'opened', 'clicked', 'bounced', 'unsubscribed']) {
+        for (const field of ['email', 'status', 'opened', 'clicked', 'bounced', 'validationFailed', 'unsubscribed']) {
           if (args[field] !== undefined) {
             filter[field] = args[field]
           }
@@ -690,7 +691,7 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
           return textResult('No recipients match.')
         }
         const lines = result.items.map(r => {
-          const flags = ['bounced', 'complained', 'unsubscribed', 'paused', 'subscribed', 'resubscribed'].filter(f => r[f]).join(', ')
+          const flags = ['bounced', 'validationFailed', 'complained', 'unsubscribed', 'paused', 'subscribed', 'resubscribed'].filter(f => r[f]).join(', ')
           return `${r.email} - ${r.status}${r.sentAt ? ` at ${r.sentAt}` : ''}, ${r.opens || 0} opens, ${r.clicks || 0} clicks${flags ? ` (${flags})` : ''}`
         })
         const shownSoFar = (args.skip || 0) + result.items.length

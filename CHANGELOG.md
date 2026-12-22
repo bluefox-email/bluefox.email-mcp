@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Tool names and input schemas are the public API: removing/renaming a tool or param,
 or making a param required, is a breaking change.
 
-## [0.6.0] - 2026-12-02
+## [0.6.0] - 2026-12-22
 
 ### Added
 - `get_contact_activity`: a contact's timeline in the project, newest first (emails sent, opens, clicks with the link, subscription changes, bounces/complaints), paged with `before`.
@@ -17,6 +17,20 @@ or making a param required, is a breaking change.
 ### Changed
 - `get_email` list mode takes `limit`/`skip` and says how to get the next page, instead of stopping at the first 30 emails.
 - The merge tag guidance now lists every helper, including `FORMAT_DATE`, `FORMAT_PRICE` and `GT`/`GTE`/`LT`/`LTE`/`NEQ`.
+- Email and automation stats show how many sends SES Auto Validation skipped; recipient lists flag `validationFailed` and `get_email_recipients`/`get_automation_stats` can filter by it.
+- `clean_contacts` accepts reason `validation`.
+- `import_contacts` works like the app's CSV import: each row can have a `status` in the same words the app understands (e.g. `subscribed`, `pending`, `unsubscribed`, `cleaned`, `bounce`, `complaint`), and the top-level `status` (ignored before) is the default for rows without one. Bounce/complaint contacts are added as unsubscribed and suppressed in the project; contacts already on the list get the new status, but are never set back to active. Importing to a list now needs `triggerAutomations` (true/false): the tool asks the user first instead of always starting the list's automations.
+- `send_triggered_email` says that suppressed or disposable recipients are skipped instead of failing the whole send.
+
+## [0.5.3] - 2026-12-10
+
+### Added
+- Listed in the official MCP Registry as `email.bluefox/mcp-server` (`server.json`), with the remote server and this npm package. `package.json` has the matching `mcpName`, and every npm release now also publishes the listing from CI.
+
+## [0.5.2] - 2026-12-03
+
+### Added
+- `manage_webhook`: `validation` event flag, sent when SES Auto Validation skips a send to a low-confidence address. These are not counted as bounces. `test_webhook` accepts type `validation`.
 
 ## [0.5.1] - 2026-12-02
 

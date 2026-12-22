@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { textResult } from '../helpers/errors.js'
 
 function formatWebhook (webhook) {
-  const events = ['bounce', 'complaint', 'click', 'open', 'sent', 'failed', 'subscription'].filter(event => webhook[event])
+  const events = ['bounce', 'complaint', 'validation', 'click', 'open', 'sent', 'failed', 'subscription'].filter(event => webhook[event])
   return `Webhook: ${webhook.url} - events: ${events.join(', ') || 'none'}.`
 }
 
@@ -19,6 +19,7 @@ export function createWebhookTools ({ client }) {
           secretKey: z.string().optional().describe('set only - must match one of the project\'s API keys.'),
           bounce: z.boolean().optional().describe('set only.'),
           complaint: z.boolean().optional().describe('set only.'),
+          validation: z.boolean().optional().describe('set only - SES Auto Validation skipped the send (low-confidence address). Not counted as a bounce.'),
           click: z.boolean().optional().describe('set only.'),
           open: z.boolean().optional().describe('set only.'),
           sent: z.boolean().optional().describe('set only.'),
@@ -41,6 +42,7 @@ export function createWebhookTools ({ client }) {
             secretKey: args.secretKey,
             bounce: args.bounce,
             complaint: args.complaint,
+            validation: args.validation,
             click: args.click,
             open: args.open,
             sent: args.sent,

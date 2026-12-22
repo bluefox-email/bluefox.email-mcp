@@ -63,7 +63,7 @@ export function formatEmailDetail (type, detail, stats, chamaileonShown) {
     ).join('\n')}`)
   }
   if (stats) {
-    lines.push(`Stats: ${stats.sent} sent, ${stats.failed || 0} failed, ${stats.opens} opens (${stats.uniqueOpens} unique), ${stats.clicks} clicks (${stats.uniqueClicks} unique), ${stats.bounce} bounced, ${stats.complaint} complaints.`)
+    lines.push(`Stats: ${stats.sent} sent, ${stats.failed || 0} failed, ${stats.opens} opens (${stats.uniqueOpens} unique), ${stats.clicks} clicks (${stats.uniqueClicks} unique), ${stats.bounce} bounced, ${stats.complaint} complaints, ${stats.validation || 0} skipped by SES validation.`)
   }
   return lines.join('\n')
 }
@@ -252,7 +252,7 @@ export function createEmailLifecycleTools ({ client, resolveId, resolveIdOptiona
       name: 'get_email_recipients',
       config: {
         title: 'List recipients of an email (campaign, transactional, or triggered)',
-        description: 'Per-recipient detail for a specific send - who received it, how many times they opened/clicked, and whether they bounced/complained/unsubscribed/paused/subscribed/resubscribed as a result of THIS specific send (not their overall history). Paginated - use skip to page through more when there are more than fit in one page.',
+        description: 'Per-recipient detail for a specific send - who received it, how many times they opened/clicked, and whether they bounced/were skipped by SES validation/complained/unsubscribed/paused/subscribed/resubscribed as a result of THIS specific send (not their overall history). Paginated - use skip to page through more when there are more than fit in one page.',
         inputSchema: {
           type: z.enum(['campaign', 'transactional', 'triggered']),
           emailId: z.string().optional(),
@@ -262,6 +262,7 @@ export function createEmailLifecycleTools ({ client, resolveId, resolveIdOptiona
           opened: z.boolean().optional().describe('Filter to recipients who did/did not open this send.'),
           clicked: z.boolean().optional().describe('Filter to recipients who did/did not click a link in this send.'),
           bounced: z.boolean().optional(),
+          validationFailed: z.boolean().optional().describe('Filter to recipients whose send SES Auto Validation did/did not skip as likely undeliverable.'),
           complained: z.boolean().optional(),
           unsubscribed: z.boolean().optional().describe('Filter to recipients who did/did not unsubscribe via this specific send\'s link.'),
           paused: z.boolean().optional(),
@@ -293,6 +294,9 @@ export function createEmailLifecycleTools ({ client, resolveId, resolveIdOptiona
         if (args.bounced !== undefined) {
           filter.bounced = args.bounced
         }
+        if (args.validationFailed !== undefined) {
+          filter.validationFailed = args.validationFailed
+        }
         if (args.complained !== undefined) {
           filter.complained = args.complained
         }
@@ -320,7 +324,7 @@ export function createEmailLifecycleTools ({ client, resolveId, resolveIdOptiona
         }
 
         const lines = result.items.map(r => {
-          const flags = ['bounced', 'complained', 'unsubscribed', 'paused', 'subscribed', 'resubscribed'].filter(f => r[f]).join(', ')
+          const flags = ['bounced', 'validationFailed', 'complained', 'unsubscribed', 'paused', 'subscribed', 'resubscribed'].filter(f => r[f]).join(', ')
           const errors = r.errors?.length ? ` - errors: ${r.errors.map(e => typeof e === 'string' ? e : (e.message || JSON.stringify(e))).join('; ')}` : ''
           return `${r.email} - ${r.status}${r.sentAt ? ` at ${r.sentAt}` : ''}, ${r.opens} opens, ${r.clicks} clicks${flags ? ` (${flags})` : ''}${errors}`
         })

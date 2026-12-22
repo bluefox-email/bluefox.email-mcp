@@ -133,9 +133,9 @@ export function createContactOpsTools ({ client, resolveIdOrRequired, hosted }) 
       name: 'clean_contacts',
       config: {
         title: 'Clean up bounced or complained contacts',
-        description: 'Finds contacts already on the project suppression list for a given reason (bounce or complaint) and, if requested, deletes them. Without deleteContacts, just reports who would be affected.',
+        description: 'Finds contacts already on the project suppression list for a given reason (bounce, complaint, or validation - addresses SES Auto Validation flagged as likely undeliverable) and, if requested, deletes them. Without deleteContacts, just reports who would be affected.',
         inputSchema: {
-          reason: z.enum(['bounce', 'complaint']),
+          reason: z.enum(['bounce', 'complaint', 'validation']),
           deleteContacts: z.boolean().optional().describe('Defaults to false (report only). Pass true to actually delete the matching contacts.')
         }
       },

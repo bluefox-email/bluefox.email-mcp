@@ -117,7 +117,7 @@ describe('send_triggered_email', () => {
       data: { firstName: 'Ada' },
       attachments: [{ filename: 'welcome.pdf', content: 'base64==' }]
     })
-    expect(result.content[0].text).toBe('Queued the triggered email for 2 address(es). Only the ones that are active subscribers on the email\'s subscriber list receive it - any other address is skipped.')
+    expect(result.content[0].text).toBe('Queued the triggered email for 2 address(es). Only the ones that are active subscribers on the email\'s subscriber list receive it - any other address, and any suppressed or disposable one, is skipped.')
   })
 
   test('sends to the whole subscriber list when no recipients are given', async () => {

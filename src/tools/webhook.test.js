@@ -37,7 +37,7 @@ describe('manage_webhook', () => {
 
   test('set replaces the whole webhook configuration', async () => {
     const { client, manageWebhook } = setup()
-    client.patch.mockResolvedValue({ url: 'https://example.com/hook', bounce: true, complaint: true, click: false, open: false, sent: false, failed: false, subscription: false })
+    client.patch.mockResolvedValue({ url: 'https://example.com/hook', bounce: true, complaint: true, validation: true, click: false, open: false, sent: false, failed: false, subscription: false })
 
     const result = await manageWebhook.handler({
       action: 'set',
@@ -45,6 +45,7 @@ describe('manage_webhook', () => {
       secretKey: 'secret123',
       bounce: true,
       complaint: true,
+      validation: true,
       click: false,
       open: false,
       sent: false,
@@ -57,13 +58,14 @@ describe('manage_webhook', () => {
       secretKey: 'secret123',
       bounce: true,
       complaint: true,
+      validation: true,
       click: false,
       open: false,
       sent: false,
       failed: false,
       subscription: false
     })
-    expect(result.content[0].text).toBe('Set Webhook: https://example.com/hook - events: bounce, complaint.')
+    expect(result.content[0].text).toBe('Set Webhook: https://example.com/hook - events: bounce, complaint, validation.')
   })
 
   test('delete removes the webhook', async () => {
