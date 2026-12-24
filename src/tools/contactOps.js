@@ -173,7 +173,8 @@ export function createContactOpsTools ({ client, resolveIdOrRequired, hosted }) 
     ]),
     ...splitTool({
       inputSchema: {
-        reason: z.enum(['bounce', 'complaint', 'validation'])
+        reason: z.enum(['bounce', 'complaint', 'validation']),
+        confirm: z.boolean().optional().describe('Set to true only after showing the user the emails this deletes and getting their explicit go-ahead. Omit or leave false to preview which contacts would be deleted.')
       },
       handler: async (args) => {
         const emails = []
@@ -190,9 +191,10 @@ export function createContactOpsTools ({ client, resolveIdOrRequired, hosted }) 
           return textResult(`No contacts are suppressed for "${args.reason}".`)
         }
 
-        if (!args.deleteContacts) {
+        if (!args.deleteContacts || !args.confirm) {
           const shown = emails.slice(0, MAX_FAILURES_SHOWN).join(', ')
-          return textResult(`${emails.length} contact(s) suppressed for "${args.reason}": ${shown}${emails.length > MAX_FAILURES_SHOWN ? ', ...' : ''}. Use delete_suppressed_contacts to delete them.`)
+          const next = args.deleteContacts ? 'Nothing deleted yet - call delete_suppressed_contacts again with confirm: true once the user has reviewed this and agreed.' : 'Use delete_suppressed_contacts to delete them.'
+          return textResult(`${emails.length} contact(s) suppressed for "${args.reason}": ${shown}${emails.length > MAX_FAILURES_SHOWN ? ', ...' : ''}. ${next}`)
         }
 
         let noContact = 0
@@ -217,9 +219,9 @@ export function createContactOpsTools ({ client, resolveIdOrRequired, hosted }) 
       {
         name: 'delete_suppressed_contacts',
         title: 'Delete bounced or complained contacts',
-        description: 'Deletes every contact whose email is on the project suppression list for one reason: bounce, complaint, or validation (addresses SES Auto Validation flagged as likely undeliverable). Entries added by a contact import ("bounce (imported)", "complaint (imported)") are included. Use find_suppressed_contacts first to see who that is.',
+        description: 'Deletes every contact whose email is on the project suppression list for one reason: bounce, complaint, or validation (addresses SES Auto Validation flagged as likely undeliverable). Entries added by a contact import ("bounce (imported)", "complaint (imported)") are included. Cannot be undone. Requires confirm: true; without it, it only lists who would be deleted.',
         fixed: { deleteContacts: true },
-        params: { reason: true }
+        params: { reason: true, confirm: true }
       }
     ]),
     {

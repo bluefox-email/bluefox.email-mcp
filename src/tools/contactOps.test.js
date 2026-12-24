@@ -189,7 +189,7 @@ describe('clean_contacts', () => {
       .mockResolvedValueOnce({ count: 0, items: [] })
     client.del.mockResolvedValue({})
 
-    const result = await cleanContacts.handler({ reason: 'bounce', deleteContacts: true })
+    const result = await cleanContacts.handler({ reason: 'bounce', deleteContacts: true, confirm: true })
 
     expect(client.get).toHaveBeenCalledWith('/suppression-list', { filter: { reason: 'bounce' }, limit: 30, skip: 30 })
     expect(client.del).toHaveBeenCalledWith('/contacts/last%40example.com')
@@ -216,12 +216,22 @@ describe('clean_contacts', () => {
     expect(result.content[0].text).toContain(', ...')
   })
 
+  test('only previews a delete without confirm', async () => {
+    const { client, clean_contacts: cleanContacts } = setup()
+    client.get.mockResolvedValueOnce({ count: 1, items: [{ email: 'a@example.com' }] }).mockResolvedValueOnce({ count: 0, items: [] })
+
+    const result = await cleanContacts.handler({ reason: 'bounce', deleteContacts: true })
+
+    expect(client.del).not.toHaveBeenCalled()
+    expect(result.content[0].text).toBe('1 contact(s) suppressed for "bounce": a@example.com. Nothing deleted yet - call delete_suppressed_contacts again with confirm: true once the user has reviewed this and agreed.')
+  })
+
   test('deletes matching contacts when deleteContacts is true', async () => {
     const { client, clean_contacts: cleanContacts } = setup()
     client.get.mockResolvedValueOnce({ count: 2, items: [{ email: 'a@example.com' }, { email: 'b@example.com' }] }).mockResolvedValueOnce({ count: 0, items: [] })
     client.del.mockResolvedValue({})
 
-    const result = await cleanContacts.handler({ reason: 'bounce', deleteContacts: true })
+    const result = await cleanContacts.handler({ reason: 'bounce', deleteContacts: true, confirm: true })
 
     expect(client.del).toHaveBeenCalledWith('/contacts/a%40example.com')
     expect(client.del).toHaveBeenCalledWith('/contacts/b%40example.com')
@@ -235,7 +245,7 @@ describe('clean_contacts', () => {
     notFound.name = 'NOT_FOUND'
     client.del.mockRejectedValue(notFound)
 
-    const result = await cleanContacts.handler({ reason: 'bounce', deleteContacts: true })
+    const result = await cleanContacts.handler({ reason: 'bounce', deleteContacts: true, confirm: true })
 
     expect(result.content[0].text).toBe('Deleted 0/1 contact(s). 1 suppressed email(s) had no contact to delete.')
   })
@@ -247,7 +257,7 @@ describe('clean_contacts', () => {
     serverError.name = 'INTERNAL_SERVER_ERROR'
     client.del.mockRejectedValue(serverError)
 
-    const result = await cleanContacts.handler({ reason: 'bounce', deleteContacts: true })
+    const result = await cleanContacts.handler({ reason: 'bounce', deleteContacts: true, confirm: true })
 
     expect(result.content[0].text).toBe('Deleted 0/1 contact(s). Failed (1): a@example.com: Something went wrong.')
   })

@@ -187,7 +187,7 @@ of connecting in a broken state.
 | `import_contacts` | Bulk-create (or subscribe) many contacts at once from a list of rows. |
 | `bulk_delete_contacts` / `bulk_add_contact_tags` / `bulk_remove_contact_tags` / `bulk_suppress_contacts` | Delete, tag, untag, or suppress many contacts by email. |
 | `bulk_subscribe_contacts_to_list` / `bulk_unsubscribe_contacts_from_list` | Subscribe or unsubscribe many existing contacts on one list. |
-| `find_suppressed_contacts` / `delete_suppressed_contacts` | Find, or delete, contacts already suppressed for bounce, complaint, or validation. |
+| `find_suppressed_contacts` / `delete_suppressed_contacts` | Find, or delete, contacts already suppressed for bounce, complaint, or validation. Deleting requires `confirm: true`. |
 | `export_contacts` | Export every contact on the project to a local CSV file. |
 | `resend_verification_email` | Resend the double opt-in confirmation email to a still-unverified list subscriber. |
 

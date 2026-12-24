@@ -30,6 +30,7 @@ or making a param required, is a breaking change.
   - `manage_gallery` → `list_gallery_folders`, `list_gallery_images`, `create_gallery_folder`, `rename_gallery_folder`, `delete_gallery_folder`, `upload_gallery_image`, `rename_gallery_image`, `delete_gallery_image`
   - `get_automation_stats` (its `action` param) → `get_automation_stats`, `get_automation_email_stats`, `get_automation_email_recipients`
 - The main inputs of the new tools are marked required in their schemas (e.g. `region` of `create_sender_identity`, `tagValue` of `rename_contact_tag`), so a call without them is rejected before it runs.
+- `delete_suppressed_contacts` requires `confirm: true`. Without it, it only lists the contacts it would delete.
 - `bulk_subscribe_contacts_to_list` needs `triggerAutomations` (true/false) and asks the user first, like `import_contacts`.
 
 ### Added
