@@ -313,6 +313,7 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
         title: 'Set an automation\'s trigger',
         description: 'Replaces the trigger that decides when contacts enter an automation. While the automation is a draft this applies immediately; once it is active or paused it is staged as a draft change until merge_automation_draft. Requires confirm: true.',
         fixed: { action: 'set' },
+        required: ['type'],
         params: { ...automation, ...pick('type', 'subscriberListId', 'subscriberListName', 'segmentId', 'segmentName', 'property', 'fromOperator', 'fromValue', 'toOperator', 'toValue', 'schedule', 'time', 'dayOf', 'nthOf', 'runOnce'), confirm: true }
       }
     ]),

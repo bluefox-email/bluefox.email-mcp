@@ -177,11 +177,15 @@ export function createContactOpsTools ({ client, resolveIdOrRequired, hosted }) 
       },
       handler: async (args) => {
         const emails = []
-        let page
-        do {
-          page = await client.get('/suppression-list', { filter: { reason: args.reason }, limit: 30, skip: emails.length })
-          emails.push(...page.items.map(item => item.email))
-        } while (page.items.length && emails.length < page.count)
+        for (const reason of [args.reason, `${args.reason} (imported)`]) {
+          const found = []
+          let page
+          do {
+            page = await client.get('/suppression-list', { filter: { reason }, limit: 30, skip: found.length })
+            found.push(...page.items.map(item => item.email))
+          } while (page.items.length && found.length < page.count)
+          emails.push(...found)
+        }
         if (!emails.length) {
           return textResult(`No contacts are suppressed for "${args.reason}".`)
         }
@@ -191,27 +195,29 @@ export function createContactOpsTools ({ client, resolveIdOrRequired, hosted }) 
           return textResult(`${emails.length} contact(s) suppressed for "${args.reason}": ${shown}${emails.length > MAX_FAILURES_SHOWN ? ', ...' : ''}. Use delete_suppressed_contacts to delete them.`)
         }
 
+        let noContact = 0
         const { succeeded, failures } = await runPerContact(emails, email => client.del(`/contacts/${encodeURIComponent(email)}`).catch(err => {
           // a suppressed email with no matching contact (already deleted, or suppressed before ever being a contact) isn't a real failure
           if (err.name === 'NOT_FOUND') {
+            noContact++
             return undefined
           }
           throw err
         }))
-        return formatBatchResult('Deleted', emails.length, succeeded, failures)
+        return formatBatchResult('Deleted', emails.length, succeeded - noContact, failures, noContact ? `${noContact} suppressed email(s) had no contact to delete.` : undefined)
       }
     }, [
       {
         name: 'find_suppressed_contacts',
         title: 'Find bounced or complained contacts',
-        description: 'Lists the emails on the project suppression list for one reason: bounce, complaint, or validation (addresses SES Auto Validation flagged as likely undeliverable). Use delete_suppressed_contacts to delete those contacts.',
+        description: 'Lists the emails on the project suppression list for one reason: bounce, complaint, or validation (addresses SES Auto Validation flagged as likely undeliverable). Entries added by a contact import ("bounce (imported)", "complaint (imported)") are included. Use delete_suppressed_contacts to delete those contacts.',
         fixed: { deleteContacts: false },
         params: { reason: true }
       },
       {
         name: 'delete_suppressed_contacts',
         title: 'Delete bounced or complained contacts',
-        description: 'Deletes every contact whose email is on the project suppression list for one reason: bounce, complaint, or validation (addresses SES Auto Validation flagged as likely undeliverable). Use find_suppressed_contacts first to see who that is.',
+        description: 'Deletes every contact whose email is on the project suppression list for one reason: bounce, complaint, or validation (addresses SES Auto Validation flagged as likely undeliverable). Entries added by a contact import ("bounce (imported)", "complaint (imported)") are included. Use find_suppressed_contacts first to see who that is.',
         fixed: { deleteContacts: true },
         params: { reason: true }
       }

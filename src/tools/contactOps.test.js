@@ -165,7 +165,19 @@ describe('clean_contacts', () => {
     const result = await cleanContacts.handler({ reason: 'bounce' })
 
     expect(client.get).toHaveBeenCalledWith('/suppression-list', { filter: { reason: 'bounce' }, limit: 30, skip: 0 })
+    expect(client.get).toHaveBeenCalledWith('/suppression-list', { filter: { reason: 'bounce (imported)' }, limit: 30, skip: 0 })
     expect(result.content[0].text).toBe('No contacts are suppressed for "bounce".')
+  })
+
+  test('includes entries added by a contact import', async () => {
+    const { client, clean_contacts: cleanContacts } = setup()
+    client.get
+      .mockResolvedValueOnce({ count: 1, items: [{ email: 'a@example.com' }] })
+      .mockResolvedValueOnce({ count: 1, items: [{ email: 'b@example.com' }] })
+
+    const result = await cleanContacts.handler({ reason: 'bounce' })
+
+    expect(result.content[0].text).toBe('2 contact(s) suppressed for "bounce": a@example.com, b@example.com. Use delete_suppressed_contacts to delete them.')
   })
 
   test('pages through every suppressed entry, not just the first page', async () => {
@@ -174,6 +186,7 @@ describe('clean_contacts', () => {
     client.get
       .mockResolvedValueOnce({ count: 31, items: firstPage })
       .mockResolvedValueOnce({ count: 31, items: [{ email: 'last@example.com' }] })
+      .mockResolvedValueOnce({ count: 0, items: [] })
     client.del.mockResolvedValue({})
 
     const result = await cleanContacts.handler({ reason: 'bounce', deleteContacts: true })
@@ -185,7 +198,7 @@ describe('clean_contacts', () => {
 
   test('reports matching contacts without deleting by default', async () => {
     const { client, clean_contacts: cleanContacts } = setup()
-    client.get.mockResolvedValue({ count: 2, items: [{ email: 'a@example.com' }, { email: 'b@example.com' }] })
+    client.get.mockResolvedValueOnce({ count: 2, items: [{ email: 'a@example.com' }, { email: 'b@example.com' }] }).mockResolvedValueOnce({ count: 0, items: [] })
 
     const result = await cleanContacts.handler({ reason: 'complaint' })
 
@@ -196,7 +209,7 @@ describe('clean_contacts', () => {
   test('truncates the report beyond the shown maximum', async () => {
     const { client, clean_contacts: cleanContacts } = setup()
     const items = Array.from({ length: 12 }, (_, i) => ({ email: `c${i}@example.com` }))
-    client.get.mockResolvedValue({ count: 12, items })
+    client.get.mockResolvedValueOnce({ count: 12, items }).mockResolvedValueOnce({ count: 0, items: [] })
 
     const result = await cleanContacts.handler({ reason: 'bounce' })
 
@@ -205,7 +218,7 @@ describe('clean_contacts', () => {
 
   test('deletes matching contacts when deleteContacts is true', async () => {
     const { client, clean_contacts: cleanContacts } = setup()
-    client.get.mockResolvedValue({ count: 2, items: [{ email: 'a@example.com' }, { email: 'b@example.com' }] })
+    client.get.mockResolvedValueOnce({ count: 2, items: [{ email: 'a@example.com' }, { email: 'b@example.com' }] }).mockResolvedValueOnce({ count: 0, items: [] })
     client.del.mockResolvedValue({})
 
     const result = await cleanContacts.handler({ reason: 'bounce', deleteContacts: true })
@@ -217,19 +230,19 @@ describe('clean_contacts', () => {
 
   test('treats an already-missing contact as success, not a failure', async () => {
     const { client, clean_contacts: cleanContacts } = setup()
-    client.get.mockResolvedValue({ count: 1, items: [{ email: 'a@example.com' }] })
+    client.get.mockResolvedValueOnce({ count: 1, items: [{ email: 'a@example.com' }] }).mockResolvedValueOnce({ count: 0, items: [] })
     const notFound = new Error('Contact not found.')
     notFound.name = 'NOT_FOUND'
     client.del.mockRejectedValue(notFound)
 
     const result = await cleanContacts.handler({ reason: 'bounce', deleteContacts: true })
 
-    expect(result.content[0].text).toBe('Deleted 1/1 contact(s).')
+    expect(result.content[0].text).toBe('Deleted 0/1 contact(s). 1 suppressed email(s) had no contact to delete.')
   })
 
   test('surfaces a real deletion failure', async () => {
     const { client, clean_contacts: cleanContacts } = setup()
-    client.get.mockResolvedValue({ count: 1, items: [{ email: 'a@example.com' }] })
+    client.get.mockResolvedValueOnce({ count: 1, items: [{ email: 'a@example.com' }] }).mockResolvedValueOnce({ count: 0, items: [] })
     const serverError = new Error('Something went wrong.')
     serverError.name = 'INTERNAL_SERVER_ERROR'
     client.del.mockRejectedValue(serverError)

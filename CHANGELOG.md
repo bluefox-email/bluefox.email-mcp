@@ -51,7 +51,9 @@ or making a param required, is a breaking change.
 
 ### Fixed
 - Time-based automation triggers take `dayOf` as numbers, like the app (weekly: weekdays with 0 = Sunday; monthly: day of the month). Text such as "monday" was saved as-is and the automation never ran.
-- `find_suppressed_contacts`/`delete_suppressed_contacts` page through the whole suppression list instead of stopping after the first 10 entries.
+- `find_suppressed_contacts`/`delete_suppressed_contacts` page through the whole suppression list instead of stopping after the first 10 entries, and include entries added by a contact import ("bounce (imported)", "complaint (imported)").
+- `delete_suppressed_contacts` counts only contacts it actually deleted and says how many suppressed emails had no contact. Before, it reported "Deleted 12/12" even when none of them were contacts.
+- `set_automation_trigger` marks `type` as required.
 - The `leaveSegment` exit-criteria description said it removes the contact from the segment; it actually makes them exit when they leave the segment.
 
 ## [0.5.3] - 2026-12-10
