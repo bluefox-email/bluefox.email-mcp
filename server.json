@@ -3,7 +3,7 @@
   "name": "email.bluefox/mcp-server",
   "title": "BlueFox Email",
   "description": "Send email campaigns and transactional emails, and manage contacts, lists, segments and automations",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "websiteUrl": "https://bluefox.email/mcp",
   "repository": {
     "url": "https://github.com/bluefox-email/bluefox.email-mcp",
@@ -19,7 +19,7 @@
     {
       "registryType": "npm",
       "identifier": "@bluefox-email/mcp",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "transport": {
         "type": "stdio"
       },
