@@ -667,7 +667,7 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
     ]),
     ...splitTool({
       inputSchema: {
-        emails: z.array(z.string()).optional().describe('Contact email addresses to remove from the automation, matched exactly.'),
+        emails: z.array(z.string()).max(1000).optional().describe('Contact email addresses to remove from the automation, matched exactly. At most 1000 per call.'),
         confirm: z.boolean().optional().describe('Set to true only after telling the user which contacts will be removed from which automation and getting their explicit go-ahead. Omit to get a preview without changing anything.'),
         automationId: z.string().optional(),
         automationName: z.string().optional().describe('Looked up automatically. Provide this if you do not already have the id.'),

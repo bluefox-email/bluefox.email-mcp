@@ -37,7 +37,7 @@ or making a param required, is a breaking change.
 - Every tool has safety labels (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`). Export tools are read-only on the remote server, where they return the content instead of saving a file.
 - Clearer titles for the automation lifecycle tools (e.g. "Pause automation").
 - `get_contact_activity`: a contact's timeline in the project, newest first (emails sent, opens, clicks with the link, subscription changes, bounces/complaints), paged with `before`.
-- `exclude_automation_contacts` removes contacts (by `emails`) from an automation by stopping their running/waiting runs. Requires `confirm: true`, otherwise it only previews.
+- `exclude_automation_contacts` removes contacts (by `emails`, at most 1000 per call) from an automation by stopping their running/waiting runs. Requires `confirm: true`, otherwise it only previews.
 - `update_project_settings`: `removeBadge` turns the "Powered by bluefox.email" badge off (paying accounts only) or back on, and `get_project_settings` shows whether it is shown.
 
 ### Changed
