@@ -6,7 +6,8 @@ const READ = [
   'get_production_access_status', 'find_suppressed_contacts', 'export_contacts', 'get_aws_config', 'check_aws_credentials',
   'get_cloudformation_link', 'get_sandbox_deliverability', 'get_production_deliverability', 'export_domain_dns', 'list_automations',
   'get_automation', 'get_automation_trigger', 'get_automation_exit_criteria', 'list_automation_emails', 'get_automation_email',
-  'get_automation_step_counts', 'list_automation_step_contacts', 'get_automation_stats', 'list_gallery_folders', 'list_gallery_images'
+  'get_automation_step_counts', 'list_automation_step_contacts', 'get_automation_stats', 'get_automation_email_stats',
+  'get_automation_email_recipients', 'list_gallery_folders', 'list_gallery_images'
 ]
 
 const WRITE = [

@@ -120,6 +120,7 @@ export function createTemplateTools ({ client, resolveIdOrRequired }) {
         title: 'Create template',
         description: 'Creates a template for bluefox.email\'s visual (Chamaileon) editor, either by duplicating an existing template\'s visual content under new details, or by uploading a Chamaileon JSON (chamaileonJsonPath/chamaileonJson, subject then required). It cannot create a campaign/transactional/triggered email FROM a template - to put the same visual content on an email, pass the Chamaileon JSON to that email\'s create/update tool instead.',
         fixed: { action: 'create' },
+        required: ['name'],
         params: {
           name: 'Required - the new template\'s name.',
           sourceTemplateId: 'Required unless a Chamaileon JSON is given - the existing template whose visual content gets copied as-is into the new one. Alternatively give sourceTemplateName.',

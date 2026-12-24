@@ -203,6 +203,7 @@ export function createGalleryTools ({ client, hosted }) {
         title: 'Create a gallery folder',
         description: `Creates a folder in this project's image gallery. ${topLevel}`,
         fixed: { action: 'create_folder' },
+        required: ['name'],
         params: { name: 'Required - the new folder\'s name.', parentFolderId: 'The folder to create it in. Omit for the top level of the gallery.' }
       },
       {
@@ -210,6 +211,7 @@ export function createGalleryTools ({ client, hosted }) {
         title: 'Rename a gallery folder',
         description: 'Renames a folder in this project\'s image gallery.',
         fixed: { action: 'rename_folder' },
+        required: ['folderId', 'name'],
         params: { folderId: true, name: 'Required - the new name.' }
       },
       {
@@ -217,6 +219,7 @@ export function createGalleryTools ({ client, hosted }) {
         title: 'Delete a gallery folder',
         description: 'Deletes a folder from this project\'s image gallery, along with every folder and image inside it.',
         fixed: { action: 'delete_folder' },
+        required: ['folderId'],
         params: { folderId: true }
       },
       {
@@ -231,6 +234,7 @@ export function createGalleryTools ({ client, hosted }) {
         title: 'Rename a gallery image',
         description: 'Renames an image in this project\'s image gallery.',
         fixed: { action: 'rename_image' },
+        required: ['imageId', 'name'],
         params: { imageId: true, name: 'Required - the new name.' }
       },
       {
@@ -238,6 +242,7 @@ export function createGalleryTools ({ client, hosted }) {
         title: 'Delete a gallery image',
         description: 'Deletes an image from this project\'s image gallery. Emails that already use its URL may show a broken image.',
         fixed: { action: 'delete_image' },
+        required: ['imageId'],
         params: { imageId: true }
       }
     ])

@@ -1,21 +1,22 @@
-export function formatTrigger (trigger) {
+export function formatTrigger (trigger, listNames = {}) {
   if (!trigger || !trigger.type) {
     return 'No trigger configured yet.'
   }
+  const list = listNames[trigger.subscriberListId] ? `"${listNames[trigger.subscriberListId]}" (id ${trigger.subscriberListId})` : trigger.subscriberListId
   const runOnce = trigger.runOnce === false ? ' A contact CAN re-enter this automation every time the trigger matches again (runOnce is off).' : ''
   switch (trigger.type) {
     case 'contact-added':
-      return `When a contact is added to list ${trigger.subscriberListId}.${runOnce}`
+      return `When a contact is added to list ${list}.${runOnce}`
     case 'contact-updated':
-      return `When a contact on list ${trigger.subscriberListId} has "${trigger.property}" changed${trigger.from?.operator ? ` from ${trigger.from.operator} ${JSON.stringify(trigger.from.value)}` : ''}${trigger.to?.operator ? ` to ${trigger.to.operator} ${JSON.stringify(trigger.to.value)}` : ''}.${runOnce}`
+      return `When a contact on list ${list} has "${trigger.property}" changed${trigger.from?.operator ? ` from ${trigger.from.operator} ${JSON.stringify(trigger.from.value)}` : ''}${trigger.to?.operator ? ` to ${trigger.to.operator} ${JSON.stringify(trigger.to.value)}` : ''}.${runOnce}`
     case 'enter-segment':
-      return `When a contact on list ${trigger.subscriberListId} enters segment ${trigger.segmentId}.${runOnce}`
+      return `When a contact on list ${list} enters segment ${trigger.segmentId}.${runOnce}`
     case 'leave-segment':
-      return `When a contact on list ${trigger.subscriberListId} leaves segment ${trigger.segmentId}.${runOnce}`
+      return `When a contact on list ${list} leaves segment ${trigger.segmentId}.${runOnce}`
     case 'time-based': {
       const dayOf = trigger.dayOf !== undefined ? `, day ${JSON.stringify(trigger.dayOf)}` : ''
       const nthOf = trigger.nthOf !== undefined ? `, occurrence ${trigger.nthOf}` : ''
-      return `On a ${trigger.schedule} schedule at ${trigger.time || '09:00'}${dayOf}${nthOf}, for every contact on list ${trigger.subscriberListId}.`
+      return `On a ${trigger.schedule} schedule at ${trigger.time || '09:00'}${dayOf}${nthOf}, for every contact on list ${list}.`
     }
     default:
       return `Unrecognized trigger type "${trigger.type}".`
@@ -114,10 +115,10 @@ function formatSequence (sequence, indent) {
 // The single formatter every `get` action and every unconfirmed lifecycle-tool call routes through, so the
 // calling model always sees the same complete picture - trigger, exit criteria, live sequence, and (critically)
 // anything currently staged as an unmerged draft - before it summarizes the automation back to the user.
-export function formatAutomationDetail (automation) {
+export function formatAutomationDetail (automation, listNames) {
   const lines = [
     `"${automation.name}" (id ${automation._id}) - status: ${automation.status}`,
-    formatTrigger(automation.trigger),
+    formatTrigger(automation.trigger, listNames),
     formatExitCriteria(automation.exitCriteria),
     'Sequence:',
     formatSequence(automation.sequence, 0)
@@ -128,7 +129,7 @@ export function formatAutomationDetail (automation) {
     lines.push('')
     lines.push('Draft changes staged but NOT yet live - call merge_automation_draft (or discard_automation_draft) with confirm: true to resolve:')
     if (automation.draftTrigger) {
-      lines.push(`- New trigger: ${formatTrigger(automation.draftTrigger)}`)
+      lines.push(`- New trigger: ${formatTrigger(automation.draftTrigger, listNames)}`)
     }
     if (automation.draftExitCriteria) {
       lines.push(`- New exit criteria: ${formatExitCriteria(automation.draftExitCriteria)}`)

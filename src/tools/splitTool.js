@@ -1,5 +1,5 @@
 export function splitTool (tool, parts) {
-  return parts.map(({ name, title, description, fixed, params = {} }) => ({
+  return parts.map(({ name, title, description, fixed, params = {}, required = [] }) => ({
     name,
     config: {
       title,
@@ -12,7 +12,8 @@ export function splitTool (tool, parts) {
         if (!schema) {
           throw new Error(`${name}: unknown param "${key}"`)
         }
-        return [key, typeof value === 'string' ? schema.describe(value) : schema]
+        const described = typeof value === 'string' ? schema.describe(value) : schema
+        return [key, required.includes(key) ? described.unwrap().describe(described.description) : described]
       }))
     },
     handler: (args, extra) => tool.handler({ ...args, ...fixed }, extra)

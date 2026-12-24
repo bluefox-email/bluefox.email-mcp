@@ -98,6 +98,7 @@ export function createSegmentTools ({ client, resolveIdOrRequired }) {
       title: 'Create segment',
       description: 'Creates a segment that narrows a subscriber list down by contact properties or engagement history, for use on campaigns or as the project\'s "unengaged" definition.',
       fixed: { action: 'create' },
+      required: ['name', 'groups'],
       params: { name: 'The new segment\'s name. Required.', groups: 'Required. The conditions that decide who is in the segment.' }
     },
     {

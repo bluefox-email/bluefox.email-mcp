@@ -52,6 +52,7 @@ export function createSuppressionListTools ({ client }) {
         title: 'Add an email to the suppression list',
         description: 'Adds an email to this project\'s own suppression list, which blocks all future sends to it from this project (campaigns, transactional/triggered sends, and new subscriptions).',
         fixed: { action: 'add' },
+        required: ['email'],
         params: { email: 'The email to suppress.', reason: true }
       },
       {

@@ -84,6 +84,22 @@ async function buildTriggerFromArgs ({ resolveIdOptional, args }) {
   return trigger
 }
 
+async function getListNames (client, triggers) {
+  const ids = [...new Set(triggers.map(trigger => trigger?.subscriberListId).filter(Boolean))]
+  const lists = await Promise.all(ids.map(async id => {
+    try {
+      return await client.get(`/subscriber-lists/${id}`)
+    } catch {
+      return null
+    }
+  }))
+  return Object.fromEntries(ids.map((id, index) => [id, lists[index]?.name]))
+}
+
+async function describeAutomation (client, automation) {
+  return formatAutomationDetail(automation, await getListNames(client, [automation.trigger, automation.draftTrigger]))
+}
+
 // Shared by every lifecycle tool below (activate/merge/discard/pause/resume) and by delete_automation
 // action: fetches the automation and, unless confirm:true was passed, returns a side-effect-free preview built
 // from the exact same formatter a "get" call would show - so a model that calls this without confirm still can't
@@ -94,7 +110,7 @@ async function previewUnlessConfirmed ({ client, resolveIdOrRequired, id, name, 
   if (!confirm) {
     return {
       automationId,
-      result: textResult(`Not yet applied - ${verb} requires confirmation. Here is the automation's current full state:\n\n${formatAutomationDetail(automation)}\n\nCall this tool again with confirm: true once the user has reviewed this and agreed.`)
+      result: textResult(`Not yet applied - ${verb} requires confirmation. Here is the automation's current full state:\n\n${await describeAutomation(client, automation)}\n\nCall this tool again with confirm: true once the user has reviewed this and agreed.`)
     }
   }
   return { automationId, result: null }
@@ -119,12 +135,12 @@ function lifecycleTool ({ client, resolveIdOrRequired }, { name, title, pastTens
       }
       const result = await client.post(`/automations/${automationId}${path}`, { confirm: true })
       if (result.hasErrors) {
-        return textResult(`Validation failed - nothing was changed:\n\n${formatAutomationDetail(result)}`)
+        return textResult(`Validation failed - nothing was changed:\n\n${await describeAutomation(client, result)}`)
       }
       const warning = result.runningAutomationUpdateFailures
         ? `\n\nWarning: ${result.runningAutomationUpdateFailures} contact(s) already in this automation failed to update to the new sequence - they may still be on the old one.`
         : ''
-      return textResult(`${pastTense}:\n\n${formatAutomationDetail(result)}${warning}`)
+      return textResult(`${pastTense}:\n\n${await describeAutomation(client, result)}${warning}`)
     }
   }
 }
@@ -183,7 +199,7 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
             body.trigger = await buildTriggerFromArgs({ resolveIdOptional, args })
           }
           const result = await client.post('/automations', body)
-          return textResult(`Created automation:\n\n${formatAutomationDetail(result)}`)
+          return textResult(`Created automation:\n\n${await describeAutomation(client, result)}`)
         }
 
         if (args.action === 'delete') {
@@ -199,11 +215,11 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
 
         if (args.action === 'get') {
           const automation = await client.get(`/automations/${automationId}`)
-          return textResult(formatAutomationDetail(automation))
+          return textResult(await describeAutomation(client, automation))
         }
 
         const result = await client.patch(`/automations/${automationId}`, { name: args.name })
-        return textResult(`Renamed automation:\n\n${formatAutomationDetail(result)}`)
+        return textResult(`Renamed automation:\n\n${await describeAutomation(client, result)}`)
       }
     }, [
       {
@@ -224,6 +240,7 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
         title: 'Create automation',
         description: 'Creates a draft automation. It always needs a trigger up front, either duplicated from another automation via basedOnId/basedOnName or given with the trigger fields (same as set_automation_trigger) - there is no way to create one trigger-less and set the trigger afterward. Draft automations can be edited freely and every edit applies immediately; use activate_automation to make it live.',
         fixed: { action: 'create' },
+        required: ['name'],
         params: { name: 'Required - the new automation\'s name.', basedOnId: true, basedOnName: true, ...pick('type', 'subscriberListId', 'subscriberListName', 'segmentId', 'segmentName', 'property', 'fromOperator', 'fromValue', 'toOperator', 'toValue', 'schedule', 'time', 'dayOf', 'nthOf', 'runOnce') }
       },
       {
@@ -231,6 +248,7 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
         title: 'Rename automation',
         description: 'Renames an automation.',
         fixed: { action: 'update_name' },
+        required: ['name'],
         params: { ...automation, name: 'Required - the new name.' }
       },
       {
@@ -267,7 +285,7 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
 
         if (args.action === 'get') {
           const automation = await client.get(`/automations/${automationId}`)
-          return textResult(formatTrigger(automation.trigger))
+          return textResult(formatTrigger(automation.trigger, await getListNames(client, [automation.trigger])))
         }
 
         const { result: preview } = await previewUnlessConfirmed({ client, resolveIdOrRequired, id: automationId, confirm: args.confirm, verb: 'setting a new trigger for this automation (changes when contacts enter it going forward)' })
@@ -279,7 +297,7 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
 
         const result = await client.patch(`/automations/${automationId}/trigger`, trigger)
         const staged = result.draftTrigger ? ' (staged as a draft change - not live until merged)' : ''
-        return textResult(`Set trigger${staged}:\n${formatTrigger(result.draftTrigger || result.trigger)}`)
+        return textResult(`Set trigger${staged}:\n${formatTrigger(result.draftTrigger || result.trigger, await getListNames(client, [result.draftTrigger || result.trigger]))}`)
       }
     }, [
       {
@@ -407,7 +425,7 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
 
         if (args.action === 'restore') {
           const result = await client.put(`/automations/${automationId}/node/${args.nodeId}`, { pendingDeletion: false, emailDeleted: false })
-          return textResult(`Restored the step (undid the pending deletion):\n\n${formatAutomationDetail(result)}`)
+          return textResult(`Restored the step (undid the pending deletion):\n\n${await describeAutomation(client, result)}`)
         }
 
         if (args.action === 'delete') {
@@ -417,7 +435,7 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
           }
           const result = await client.del(`/automations/${automationId}/node/${args.nodeId}`)
           const staged = result.status !== 'draft' && result.draftSequence
-          return textResult(`${staged ? 'Flagged the step for deletion (staged in the draft - not applied until merge_automation_draft)' : 'Deleted the step'}:\n\n${formatAutomationDetail(result)}`)
+          return textResult(`${staged ? 'Flagged the step for deletion (staged in the draft - not applied until merge_automation_draft)' : 'Deleted the step'}:\n\n${await describeAutomation(client, result)}`)
         }
 
         if (args.action === 'add' && args.nodeType === 'condition' && !args.prevNodeId) {
@@ -488,11 +506,11 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
             body.prevNodeId = args.prevNodeId
           }
           const result = await client.post(`/automations/${automationId}/node`, body)
-          return textResult(`Added the step:\n\n${formatAutomationDetail(result)}`)
+          return textResult(`Added the step:\n\n${await describeAutomation(client, result)}`)
         }
 
         const result = await client.put(`/automations/${automationId}/node/${args.nodeId}`, body)
-        return textResult(`Updated the step:\n\n${formatAutomationDetail(result)}`)
+        return textResult(`Updated the step:\n\n${await describeAutomation(client, result)}`)
       }
     }, [
       {
@@ -500,6 +518,7 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
         title: 'Add an automation step',
         description: 'Adds a step to an automation\'s sequence (steps run top to bottom). Use get_automation first to see the sequence and every step\'s id. A new send-email/notify step gets its content with update_automation_email once it has an emailId - on an active/paused automation it has none until the draft is merged, so set its first content with update_automation_step instead. While the automation is a draft this applies immediately; once it is active or paused it is staged as a draft change until merge_automation_draft. Requires confirm: true.',
         fixed: { action: 'add' },
+        required: ['nodeType'],
         params: { ...automation, prevNodeId: true, ...pick('nodeType', 'duration', 'durationType', 'waitUntilTime', 'waitUntilDay', 'property', 'operator', 'value', 'link', 'segmentId', 'segmentName', 'excludeUnengaged', 'addValue', 'removeValue', 'subscriberListId', 'subscriberListName', 'emails', 'url', 'method', 'headers', 'includeContactData'), confirm: true }
       },
       {
@@ -507,6 +526,7 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
         title: 'Update an automation step',
         description: 'Changes a step (or a branch\'s sub-condition, by its own id) in an automation\'s sequence. Use get_automation first to see every step\'s id. send-email/notify content is normally changed with update_automation_email - EXCEPT for a send-email/notify step just added to an active/paused automation: it has no emailId until the draft is merged, so set its content here with nodeType "send-email"/"notify" and the subject/previewText/bodyType/body/senderIdentityId/replyTo/feeds fields. While the automation is a draft this applies immediately; once it is active or paused it is staged as a draft change until merge_automation_draft. Requires confirm: true.',
         fixed: { action: 'update' },
+        required: ['nodeId'],
         params: { ...automation, nodeId: true, ...pick('nodeType', 'duration', 'durationType', 'waitUntilTime', 'waitUntilDay', 'property', 'operator', 'value', 'link', 'segmentId', 'segmentName', 'excludeUnengaged', 'addValue', 'removeValue', 'subscriberListId', 'subscriberListName', 'emails', 'url', 'method', 'headers', 'includeContactData'), ...pick('condition', 'subject', 'previewText', 'bodyType', 'body', 'senderIdentityId', 'replyTo', 'trackOpens', 'trackClicks', 'feeds', 'confirm') }
       },
       {
@@ -514,6 +534,7 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
         title: 'Delete an automation step',
         description: 'Deletes a step (or a branch arm) from an automation\'s sequence. On an active/paused automation this only stages the removal (shown as "[PENDING DELETION]" in get_automation) until the draft is merged - restore_automation_step undoes that before merging. Requires confirm: true.',
         fixed: { action: 'delete' },
+        required: ['nodeId'],
         params: { ...automation, nodeId: true, confirm: true }
       },
       {
@@ -521,6 +542,7 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
         title: 'Restore a deleted automation step',
         description: 'Undoes a staged step deletion on an active/paused automation, before the draft is merged.',
         fixed: { action: 'restore' },
+        required: ['nodeId'],
         params: { ...automation, nodeId: true }
       }
     ]),
@@ -558,7 +580,7 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
         }
 
         if (!args.emailId) {
-          return textResult(`emailId is required for "${args.action}" - use list_automation_emails to see this automation's emails.`)
+          return textResult('emailId is required - use list_automation_emails to see this automation\'s emails.')
         }
 
         if (args.action === 'get') {
@@ -612,7 +634,7 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
 
         const result = await client.patch(`/automations/${automationId}/email/${args.emailId}`, body)
         if (result.automationId === undefined) {
-          return textResult(`Staged the email content change (not live until merged):\n\n${formatAutomationDetail(result)}${unsubscribeWarning}`)
+          return textResult(`Staged the email content change (not live until merged):\n\n${await describeAutomation(client, result)}${unsubscribeWarning}`)
         }
         return textResult(`Updated email content:\n"${result.subject}" (id ${result._id})${unsubscribeWarning}`)
       }
@@ -629,6 +651,7 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
         title: 'Get an automation email',
         description: 'Shows the content of one send-email/notify step\'s email (subject, preview text, body, tracking, feeds) by its emailId.',
         fixed: { action: 'get' },
+        required: ['emailId'],
         params: { ...automation, emailId: true, includeChamaileonJson: true, chamaileonJsonOutputPath: true }
       },
       {
@@ -636,6 +659,7 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
         title: 'Update an automation email',
         description: 'Changes the content of one send-email/notify step\'s email (subject, preview text, body, sender, tracking, feeds) by its emailId. While the automation is a draft this applies immediately; once it is active or paused it is staged as a draft change until merge_automation_draft. Requires confirm: true.',
         fixed: { action: 'update' },
+        required: ['emailId'],
         params: { ...automation, emailId: true, ...pick('subject', 'previewText', 'bodyType', 'body', 'chamaileonJsonPath', 'chamaileonJson', 'senderIdentityId', 'replyTo', 'trackOpens', 'trackClicks', 'feeds', 'confirm') }
       }
     ]),
@@ -673,7 +697,7 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
 
         if (args.action === 'exclude') {
           if (!args.emails?.length) {
-            return textResult('emails is required for "exclude" - the contact email addresses to remove from this automation.')
+            return textResult('emails is required - the contact email addresses to remove from this automation.')
           }
           if (!args.confirm) {
             const automation = await client.get(`/automations/${automationId}`)
@@ -687,7 +711,7 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
         }
 
         if (!args.nodeId) {
-          return textResult('nodeId is required for "list" - a step\'s own id from get_automation, or "trigger" for contacts not yet at any step.')
+          return textResult('nodeId is required - a step\'s own id from get_automation, or "trigger" for contacts not yet at any step.')
         }
         const result = await client.get(`/automations/${automationId}/running-nodes/${args.nodeId}`, { limit: args.limit, skip: args.skip })
         if (result.count === 0) {
@@ -709,6 +733,7 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
         title: 'List contacts at an automation step',
         description: 'Lists the contacts currently at one step of an automation, with when each waiting contact continues (UTC).',
         fixed: { action: 'list' },
+        required: ['nodeId'],
         params: { ...automation, nodeId: true, limit: true, skip: true }
       },
       {
@@ -716,32 +741,27 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
         title: 'Remove contacts from an automation',
         description: 'Removes contacts from an automation: their running or waiting runs are stopped and get no further steps (they can still enter again later if the trigger fires again). Cannot be undone. Requires confirm: true.',
         fixed: { action: 'exclude' },
+        required: ['emails'],
         params: { ...automation, emails: true, confirm: true }
       }
     ]),
-    {
-      name: 'get_automation_stats',
-      config: {
-        title: 'Get automation stats',
-        description: 'Read-only. "overview": how many contacts have gone through the automation (active/completed/errored) plus sends/opens/clicks/bounces/complaints for each of its emails and in total. "email": the same stats for one email, or with interval + metric an hourly/daily/weekly/monthly breakdown (the same data as the app\'s stats chart). "recipients": who received one email and whether they opened/clicked/bounced/unsubscribed. For which step contacts are at right now, use get_automation_step_counts/list_automation_step_contacts.',
-        inputSchema: {
-          action: z.enum(['overview', 'email', 'recipients']),
-          automationId: z.string().optional(),
-          automationName: z.string().optional().describe('Looked up automatically. Provide this if you do not already have the id.'),
-          emailId: z.string().optional().describe('Email/recipients, required - from the send-email/notify node\'s emailId, or from the overview.'),
-          from: z.string().optional().describe('Overview/email - only count email events on or after this date (ISO 8601). Contact counts are always all-time. Range max 366 days.'),
-          to: z.string().optional().describe('Overview/email - only count email events on or before this date (ISO 8601).'),
-          ...timelineInputSchema,
-          email: z.string().optional().describe('Recipients - filter to a single recipient email address.'),
-          status: z.enum(['scheduled', 'being-sent', 'sent', 'failed']).optional().describe('Recipients.'),
-          opened: z.boolean().optional().describe('Recipients - did/did not open this email.'),
-          clicked: z.boolean().optional().describe('Recipients - did/did not click a link in this email.'),
-          bounced: z.boolean().optional().describe('Recipients.'),
-          validationFailed: z.boolean().optional().describe('Recipients - SES Auto Validation skipped the send as likely undeliverable.'),
-          unsubscribed: z.boolean().optional().describe('Recipients - unsubscribed via this email\'s link.'),
-          limit: z.number().optional().describe('Recipients - max per page. Defaults to 10, capped at 30.'),
-          skip: z.number().optional().describe('Recipients - for pagination.')
-        }
+    ...splitTool({
+      inputSchema: {
+        automationId: z.string().optional(),
+        automationName: z.string().optional().describe('Looked up automatically. Provide this if you do not already have the id.'),
+        emailId: z.string().optional().describe('From the send-email/notify node\'s emailId, or from get_automation_stats.'),
+        from: z.string().optional().describe('Overview/email - only count email events on or after this date (ISO 8601). Contact counts are always all-time. Range max 366 days.'),
+        to: z.string().optional().describe('Overview/email - only count email events on or before this date (ISO 8601).'),
+        ...timelineInputSchema,
+        email: z.string().optional().describe('Recipients - filter to a single recipient email address.'),
+        status: z.enum(['scheduled', 'being-sent', 'sent', 'failed']).optional().describe('Recipients.'),
+        opened: z.boolean().optional().describe('Recipients - did/did not open this email.'),
+        clicked: z.boolean().optional().describe('Recipients - did/did not click a link in this email.'),
+        bounced: z.boolean().optional().describe('Recipients.'),
+        validationFailed: z.boolean().optional().describe('Recipients - SES Auto Validation skipped the send as likely undeliverable.'),
+        unsubscribed: z.boolean().optional().describe('Recipients - unsubscribed via this email\'s link.'),
+        limit: z.number().optional().describe('Recipients - max per page. Defaults to 10, capped at 30.'),
+        skip: z.number().optional().describe('Recipients - for pagination.')
       },
       handler: async (args) => {
         const automationId = await resolveAutomationId({ resolveIdOrRequired, id: args.automationId, name: args.automationName })
@@ -761,7 +781,7 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
           const { contacts, totals, emails } = stats
           const lines = [
             `"${automation.name}" (id ${automation._id}) - status: ${automation.status}`,
-            `Contacts: ${contacts.total} total - ${contacts.active} active (running or waiting), ${contacts.completed} completed, ${contacts.error} errored`
+            `Contacts: ${contacts.total} total - ${contacts.active} active (running or waiting), ${contacts.completed} completed, ${contacts.excluded || 0} excluded, ${contacts.error} errored`
           ]
           if (emails.length === 0) {
             lines.push('No emails in this automation yet.')
@@ -776,7 +796,7 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
         }
 
         if (!args.emailId) {
-          return textResult(`emailId is required for "${args.action}" - use action "overview" to see this automation's emails.`)
+          return textResult('emailId is required - use get_automation_stats to see this automation\'s emails.')
         }
 
         if (args.action === 'email') {
@@ -810,7 +830,31 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
         const more = shownSoFar < result.count ? ` (${result.count - shownSoFar} more - pass skip=${shownSoFar} for the next page)` : ''
         return textResult(`${result.count} recipient(s) total, showing ${result.items.length}${more}:\n${lines.join('\n')}`)
       }
-    },
+    }, [
+      {
+        name: 'get_automation_stats',
+        title: 'Get automation stats',
+        description: 'How many contacts have gone through the automation (active/completed/excluded/errored) plus sends/opens/clicks/bounces/complaints for each of its emails and in total. For which step contacts are at right now, use get_automation_step_counts/list_automation_step_contacts.',
+        fixed: { action: 'overview' },
+        params: { ...automation, from: true, to: true }
+      },
+      {
+        name: 'get_automation_email_stats',
+        title: 'Get automation email stats',
+        description: 'Sends/opens/clicks/bounces/complaints for one email of an automation, or with interval + metric an hourly/daily/weekly/monthly breakdown (the same data as the app\'s stats chart).',
+        fixed: { action: 'email' },
+        required: ['emailId'],
+        params: { ...automation, emailId: true, from: true, to: true, ...pick(...Object.keys(timelineInputSchema)) }
+      },
+      {
+        name: 'get_automation_email_recipients',
+        title: 'Get automation email recipients',
+        description: 'Who received one email of an automation and whether they opened/clicked/bounced/unsubscribed. Paginated - use skip to page through more.',
+        fixed: { action: 'recipients' },
+        required: ['emailId'],
+        params: { ...automation, ...pick('emailId', 'email', 'status', 'opened', 'clicked', 'bounced', 'validationFailed', 'unsubscribed', 'limit', 'skip') }
+      }
+    ]),
     lifecycleTool({ client, resolveIdOrRequired }, {
       name: 'activate_automation',
       title: 'Activate automation',

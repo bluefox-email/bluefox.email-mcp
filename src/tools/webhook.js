@@ -62,6 +62,7 @@ export function createWebhookTools ({ client }) {
         title: 'Set the project webhook',
         description: 'Creates or replaces the project\'s webhook (a project has at most one). This always replaces the whole configuration (there is no partial update) - include every event flag you want enabled, not just the ones changing. secretKey must exactly match one of this project\'s existing API keys (ask the user for it from Project Settings > API Keys, since it cannot be listed here).',
         fixed: { action: 'set' },
+        required: ['url', 'secretKey'],
         params: { url: true, secretKey: true, bounce: true, complaint: true, validation: true, click: true, open: true, sent: true, failed: true, subscription: true }
       },
       {

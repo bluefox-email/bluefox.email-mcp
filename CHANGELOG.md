@@ -28,6 +28,8 @@ or making a param required, is a breaking change.
   - `manage_automation_email_content` → `list_automation_emails`, `get_automation_email`, `update_automation_email`
   - `manage_automation_running_contacts` → `get_automation_step_counts`, `list_automation_step_contacts`, `exclude_automation_contacts`
   - `manage_gallery` → `list_gallery_folders`, `list_gallery_images`, `create_gallery_folder`, `rename_gallery_folder`, `delete_gallery_folder`, `upload_gallery_image`, `rename_gallery_image`, `delete_gallery_image`
+  - `get_automation_stats` (its `action` param) → `get_automation_stats`, `get_automation_email_stats`, `get_automation_email_recipients`
+- The main inputs of the new tools are marked required in their schemas (e.g. `region` of `create_sender_identity`, `tagValue` of `rename_contact_tag`), so a call without them is rejected before it runs.
 - `bulk_subscribe_contacts_to_list` needs `triggerAutomations` (true/false) and asks the user first, like `import_contacts`.
 
 ### Added
@@ -38,9 +40,11 @@ or making a param required, is a breaking change.
 - `update_project_settings`: `removeBadge` turns the "Powered by bluefox.email" badge off (paying accounts only) or back on, and `get_project_settings` shows whether it is shown.
 
 ### Changed
-- `get_email` list mode takes `limit`/`skip` and says how to get the next page, instead of stopping at the first 30 emails.
+- `get_email` list mode takes `limit`/`skip`, says how many of the total it shows and how to get the next page, instead of stopping at the first 30 emails.
+- Automation triggers show the subscriber list's name next to its id.
+- `get_automation_stats` counts contacts removed with `exclude_automation_contacts` as excluded, not completed.
 - The merge tag guidance now lists every helper, including `FORMAT_DATE`, `FORMAT_PRICE` and `GT`/`GTE`/`LT`/`LTE`/`NEQ`.
-- Email and automation stats show how many sends SES Auto Validation skipped; recipient lists flag `validationFailed` and `get_email_recipients`/`get_automation_stats` can filter by it.
+- Email and automation stats show how many sends SES Auto Validation skipped; recipient lists flag `validationFailed` and `get_email_recipients`/`get_automation_email_recipients` can filter by it.
 - `find_suppressed_contacts`/`delete_suppressed_contacts` accept reason `validation`.
 - `import_contacts` works like the app's CSV import: each row can have a `status` in the same words the app understands (e.g. `subscribed`, `pending`, `unsubscribed`, `cleaned`, `bounce`, `complaint`), and the top-level `status` (ignored before) is the default for rows without one. Bounce/complaint contacts are added as unsubscribed and suppressed in the project; contacts already on the list get the new status, but are never set back to active. Importing to a list now needs `triggerAutomations` (true/false): the tool asks the user first instead of always starting the list's automations.
 - `send_triggered_email` says that suppressed or disposable recipients are skipped instead of failing the whole send.

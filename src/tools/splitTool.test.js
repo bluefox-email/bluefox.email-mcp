@@ -22,6 +22,15 @@ describe('splitTool', () => {
     expect(await rename.handler({ id: '1', name: 'x', action: 'get' })).toEqual({ id: '1', name: 'x', action: 'rename' })
   })
 
+  test('marks listed params as required and keeps their description', () => {
+    const [rename] = splitTool(tool, [{ name: 'rename_thing', fixed: { action: 'rename' }, required: ['id', 'name'], params: { id: 'The thing.', name: true } }])
+
+    expect(rename.config.inputSchema.id.isOptional()).toBe(false)
+    expect(rename.config.inputSchema.id.description).toBe('The thing.')
+    expect(rename.config.inputSchema.name.isOptional()).toBe(false)
+    expect(z.object(rename.config.inputSchema).safeParse({ id: '1' }).success).toBe(false)
+  })
+
   test('takes no params when none are given', () => {
     const [list] = splitTool(tool, [{ name: 'list_things', title: 'List things', description: 'Lists them.', fixed: { action: 'list' } }])
 

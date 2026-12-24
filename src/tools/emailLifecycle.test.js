@@ -199,7 +199,7 @@ describe('get_email', () => {
     const result = await getEmail.handler({ type: 'campaign', limit: 2, skip: 10 })
 
     expect(client.get).toHaveBeenCalledWith('/campaigns', { limit: 2, skip: 10 })
-    expect(result.content[0].text).toBe('50 campaign(s): Email 11, Email 12 (38 more - pass skip=12 for the next page).')
+    expect(result.content[0].text).toBe('50 campaign(s) total, showing 2: Email 11, Email 12 (38 more - pass skip=12 for the next page).')
   })
 
   test('omits the more note on the last page', async () => {
@@ -208,7 +208,7 @@ describe('get_email', () => {
 
     const result = await getEmail.handler({ type: 'campaign', skip: 30 })
 
-    expect(result.content[0].text).toBe('32 campaign(s): Email 31, Email 32.')
+    expect(result.content[0].text).toBe('32 campaign(s) total, showing 2: Email 31, Email 32.')
   })
 
   test('reports when there are no emails of that type yet', async () => {
@@ -224,7 +224,7 @@ describe('get_email', () => {
     client.get.mockResolvedValue({ count: 5, items: [{ name: 'Order Confirmation' }] })
 
     const result = await getEmail.handler({ type: 'transactional' })
-    expect(result.content[0].text).toBe('5 transactional email(s): Order Confirmation (4 more - pass skip=1 for the next page).')
+    expect(result.content[0].text).toBe('5 transactional email(s) total, showing 1: Order Confirmation (4 more - pass skip=1 for the next page).')
   })
 
   test('returns an hourly breakdown when an interval and metric are given', async () => {

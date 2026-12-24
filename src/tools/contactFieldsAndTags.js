@@ -30,6 +30,7 @@ export function createContactFieldsAndTagsTools ({ client, resolveIdOrRequired }
         title: 'Create a custom contact field',
         description: 'Adds a custom contact field definition to the project. A contact value under a name that isn\'t registered as a field is silently dropped when saving a contact. Fields cannot be renamed later.',
         fixed: { resource: 'field', action: 'create' },
+        required: ['fieldName', 'fieldType'],
         params: { fieldName: 'Reserved names (email, tags, status, etc.) are rejected, and the name is auto-normalized (lowercased/camelCased, special characters stripped).', fieldType: true }
       },
       {
@@ -37,6 +38,7 @@ export function createContactFieldsAndTagsTools ({ client, resolveIdOrRequired }
         title: 'Delete a custom contact field',
         description: 'Removes a custom contact field definition. Every contact loses its value under that name.',
         fixed: { resource: 'field', action: 'delete' },
+        required: ['fieldName'],
         params: { fieldName: 'The field to delete.' }
       },
       {
@@ -50,6 +52,7 @@ export function createContactFieldsAndTagsTools ({ client, resolveIdOrRequired }
         title: 'Create a contact tag',
         description: 'Adds a contact tag definition to the project.',
         fixed: { resource: 'tag', action: 'create' },
+        required: ['tagValue'],
         params: { tagValue: 'The tag to create. Stored lowercased; must be unique (case-insensitive).' }
       },
       {
@@ -57,6 +60,7 @@ export function createContactFieldsAndTagsTools ({ client, resolveIdOrRequired }
         title: 'Rename a contact tag',
         description: 'Renames a contact tag definition.',
         fixed: { resource: 'tag', action: 'update' },
+        required: ['tagValue'],
         params: { tagId: true, currentTagValue: true, tagValue: 'The new value. Stored lowercased; must be unique (case-insensitive).' }
       },
       {

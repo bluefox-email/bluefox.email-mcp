@@ -264,7 +264,7 @@ and look up your real options (like your actual subscriber lists) instead of ask
 | `add_automation_step` / `update_automation_step` / `delete_automation_step` / `restore_automation_step` | The steps in the sequence. |
 | `list_automation_emails` / `get_automation_email` / `update_automation_email` | The email behind each send step. |
 | `get_automation_step_counts` / `list_automation_step_contacts` / `exclude_automation_contacts` | Who is at each step right now, and removing them. |
-| `get_automation_stats` | Contacts and email stats for an automation. |
+| `get_automation_stats` / `get_automation_email_stats` / `get_automation_email_recipients` | Contacts and email stats for an automation, one of its emails, and who received it. |
 | `activate_automation` / `pause_automation` / `resume_automation` / `merge_automation_draft` / `discard_automation_draft` | Going live and handling staged changes (each needs confirmation). |
 
 ### Image gallery

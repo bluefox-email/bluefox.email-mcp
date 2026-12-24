@@ -166,6 +166,7 @@ export function createSendingSetupTools ({ client }) {
         title: 'Add a sending domain',
         description: 'Adds a domain to send from and returns the DNS records to set for it. Not available on BYO AWS SES projects.',
         fixed: { resource: 'domain', action: 'create' },
+        required: ['domain', 'region'],
         params: { domain: 'The domain to add, e.g. "example.com".', region: 'Required - an AWS region this project is set up to send from. Use list_sending_regions to see valid values first.' }
       },
       {
@@ -200,6 +201,7 @@ export function createSendingSetupTools ({ client }) {
         title: 'Create a sender identity',
         description: 'Adds a from-address to send as. Its email address domain must already be added and DKIM-verified in the given region.',
         fixed: { resource: 'sender_identity', action: 'create' },
+        required: ['email', 'name', 'region'],
         params: { email: true, name: true, region: 'Required - an AWS region this project is set up to send from. Use list_sending_regions to see valid values first.' }
       },
       {

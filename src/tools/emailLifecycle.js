@@ -233,7 +233,8 @@ export function createEmailLifecycleTools ({ client, resolveId, resolveIdOptiona
           const names = list.items.map(item => item.name).join(', ')
           const shownSoFar = (args.skip || 0) + list.items.length
           const more = shownSoFar < list.count ? ` (${list.count - shownSoFar} more - pass skip=${shownSoFar} for the next page)` : ''
-          return textResult(`${list.count} ${LABEL[args.type]}(s): ${names}${more}.`)
+          const showing = list.items.length < list.count ? ` total, showing ${list.items.length}` : ''
+          return textResult(`${list.count} ${LABEL[args.type]}(s)${showing}: ${names}${more}.`)
         }
 
         const id = await resolveEmailId(args.type, { id: args.emailId, name: args.emailName })
