@@ -5,6 +5,7 @@ import { feedsSchema } from './feedsSchema.js'
 import { CONTACT_MERGE_TAGS, WEB_VERSION_MERGE_TAG } from './mergeTags.js'
 import { chamaileonInputSchema, chamaileonOutputSchema, missingUnsubscribeWarning, readChamaileonDocument, writeChamaileonDocument } from '../helpers/chamaileonDocument.js'
 import { rangeInputSchema, timelineInputSchema, buildStatsQuery, formatTimeline } from './statsTimeline.js'
+import { countSkippedByValidation } from '../helpers/validationCount.js'
 
 const RESOURCE_PATH = {
   campaign: '/campaigns',
@@ -63,7 +64,7 @@ export function formatEmailDetail (type, detail, stats, chamaileonShown) {
     ).join('\n')}`)
   }
   if (stats) {
-    lines.push(`Stats: ${stats.sent} sent, ${stats.failed || 0} failed, ${stats.opens} opens (${stats.uniqueOpens} unique), ${stats.clicks} clicks (${stats.uniqueClicks} unique), ${stats.bounce} bounced, ${stats.complaint} complaints, ${stats.validation || 0} skipped by SES validation.`)
+    lines.push(`Stats: ${stats.sent} sent, ${stats.failed || 0} failed, ${stats.opens} opens (${stats.uniqueOpens} unique), ${stats.clicks} clicks (${stats.uniqueClicks} unique), ${stats.bounce} bounced, ${stats.complaint} complaints, ${stats.validation} skipped by SES validation.`)
   }
   return lines.join('\n')
 }
@@ -246,14 +247,15 @@ export function createEmailLifecycleTools ({ client, resolveId, resolveIdOptiona
         if (args.interval || args.metric) {
           return textResult(`"${detail.name}" (id ${detail._id}) - ${formatTimeline(stats)}${saved}`)
         }
-        return textResult(formatEmailDetail(args.type, detail, stats, Boolean(saved)) + saved)
+        const validation = await countSkippedByValidation(client, `${resourcePath}/${id}/recipients`)
+        return textResult(formatEmailDetail(args.type, detail, { ...stats, validation }, Boolean(saved)) + saved)
       }
     },
     {
       name: 'get_email_recipients',
       config: {
         title: 'List recipients of an email (campaign, transactional, or triggered)',
-        description: 'Per-recipient detail for a specific send - who received it, how many times they opened/clicked, and whether they bounced/were skipped by SES validation/complained/unsubscribed/paused/subscribed/resubscribed as a result of THIS specific send (not their overall history). Paginated - use skip to page through more when there are more than fit in one page.',
+        description: 'Per-recipient detail for a specific send - who received it, how many times they opened/clicked, and whether they bounced/complained/unsubscribed/paused/subscribed/resubscribed as a result of THIS specific send (not their overall history). Paginated - use skip to page through more when there are more than fit in one page.',
         inputSchema: {
           type: z.enum(['campaign', 'transactional', 'triggered']),
           emailId: z.string().optional(),
@@ -325,7 +327,7 @@ export function createEmailLifecycleTools ({ client, resolveId, resolveIdOptiona
         }
 
         const lines = result.items.map(r => {
-          const flags = ['bounced', 'validationFailed', 'complained', 'unsubscribed', 'paused', 'subscribed', 'resubscribed'].filter(f => r[f]).join(', ')
+          const flags = ['bounced', 'complained', 'unsubscribed', 'paused', 'subscribed', 'resubscribed'].filter(f => r[f]).join(', ')
           const errors = r.errors?.length ? ` - errors: ${r.errors.map(e => typeof e === 'string' ? e : (e.message || JSON.stringify(e))).join('; ')}` : ''
           return `${r.email} - ${r.status}${r.sentAt ? ` at ${r.sentAt}` : ''}, ${r.opens} opens, ${r.clicks} clicks${flags ? ` (${flags})` : ''}${errors}`
         })

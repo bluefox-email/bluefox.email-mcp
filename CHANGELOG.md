@@ -44,7 +44,7 @@ or making a param required, is a breaking change.
 - Automation triggers show the subscriber list's name next to its id.
 - `get_automation_stats` says its completed count includes contacts removed with `exclude_automation_contacts`.
 - The merge tag guidance now lists every helper, including `FORMAT_DATE`, `FORMAT_PRICE` and `GT`/`GTE`/`LT`/`LTE`/`NEQ`.
-- Email and automation stats show how many sends SES Auto Validation skipped; recipient lists flag `validationFailed` and `get_email_recipients`/`get_automation_email_recipients` can filter by it.
+- Email and automation stats show how many sends SES Auto Validation skipped; `get_email_recipients`/`get_automation_email_recipients` can filter by `validationFailed`.
 - `find_suppressed_contacts`/`delete_suppressed_contacts` accept reason `validation`.
 - `import_contacts` works like the app's CSV import: each row can have a `status` in the same words the app understands (e.g. `subscribed`, `pending`, `unsubscribed`, `cleaned`, `bounce`, `complaint`), and the top-level `status` (ignored before) is the default for rows without one. Bounce/complaint contacts are added as unsubscribed and suppressed in the project; contacts already on the list get the new status, but are never set back to active. Importing to a list now needs `triggerAutomations` (true/false): the tool asks the user first instead of always starting the list's automations.
 - `send_triggered_email` says that suppressed or disposable recipients are skipped instead of failing the whole send.

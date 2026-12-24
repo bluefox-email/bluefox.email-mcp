@@ -878,22 +878,25 @@ describe('get_automation_stats', () => {
   test('overview shows contact counts, totals and per-email stats with their step', async () => {
     const { client, byName } = setup()
     const automation = { ...baseAutomation, status: 'active', sequence: [{ _id: 'n1', type: 'send-email', emailId: 'e1' }] }
-    client.get.mockImplementation(path => Promise.resolve(path.endsWith('/stats')
-      ? {
-          contacts: { total: 10, active: 4, completed: 5, error: 1 },
-          totals: { opens: 6, clicks: 2, uniqueOpens: 5, uniqueClicks: 2, sent: 8, failed: 1, bounce: 1, complaint: 0, validation: 2 },
-          emails: [{ emailId: 'e1', subject: 'Welcome', opens: 6, clicks: 2, uniqueOpens: 5, uniqueClicks: 2, sent: 8, failed: 1, bounce: 1, complaint: 0 }, { emailId: 'e9', ...zeroStats }]
-        }
-      : automation))
+    client.get.mockImplementation(path => Promise.resolve(path.endsWith('/recipients')
+      ? { count: path.includes('/e1/') ? 2 : 0 }
+      : path.endsWith('/stats')
+        ? {
+            contacts: { total: 10, active: 4, completed: 5, error: 1 },
+            totals: { opens: 6, clicks: 2, uniqueOpens: 5, uniqueClicks: 2, sent: 8, failed: 1, bounce: 1, complaint: 0 },
+            emails: [{ emailId: 'e1', subject: 'Welcome', opens: 6, clicks: 2, uniqueOpens: 5, uniqueClicks: 2, sent: 8, failed: 1, bounce: 1, complaint: 0 }, { emailId: 'e9', ...zeroStats }]
+          }
+        : automation))
 
     const result = await byName.get_automation_stats.handler({ automationId: 'auto1', from: '2026-01-01', to: '2026-02-01' })
 
     expect(client.get).toHaveBeenCalledWith('/automations/auto1/stats', { from: '2026-01-01', to: '2026-02-01' })
+    expect(client.get).toHaveBeenCalledWith('/automations/auto1/email/e1/recipients', { filter: { validationFailed: true }, limit: 1 })
     const text = result.content[0].text
     expect(text).toContain('"Welcome flow" (id auto1) - status: active')
     expect(text).toContain('Contacts: 10 total - 4 active (running or waiting), 5 completed (including contacts removed with exclude_automation_contacts), 1 errored')
     expect(text).toContain('All emails: 8 sent, 1 failed, 6 opens (5 unique), 2 clicks (2 unique), 1 bounced, 0 complaints, 2 skipped by SES validation')
-    expect(text).toContain('- "Welcome" (emailId e1, Step 1: Send email (emailId e1)): 8 sent')
+    expect(text).toContain('- "Welcome" (emailId e1, Step 1: Send email (emailId e1)): 8 sent, 1 failed, 6 opens (5 unique), 2 clicks (2 unique), 1 bounced, 0 complaints, 2 skipped by SES validation')
     expect(text).toContain('- "(no subject yet)" (emailId e9, not used by any step): 0 sent')
   })
 
@@ -930,12 +933,13 @@ describe('get_automation_stats', () => {
 
   test('email returns the stats for one email', async () => {
     const { client, byName } = setup()
-    client.get.mockResolvedValue({ ...zeroStats, sent: 3 })
+    client.get.mockImplementation(async path => path.endsWith('/recipients') ? { count: 1 } : { ...zeroStats, sent: 3 })
 
     const result = await byName.get_automation_email_stats.handler({ automationId: 'auto1', emailId: 'e1', from: '2026-01-01' })
 
     expect(client.get).toHaveBeenCalledWith('/automations/auto1/email/e1/stats', { from: '2026-01-01' })
-    expect(result.content[0].text).toBe('Stats for emailId e1: 3 sent, 0 failed, 0 opens (0 unique), 0 clicks (0 unique), 0 bounced, 0 complaints, 0 skipped by SES validation')
+    expect(client.get).toHaveBeenCalledWith('/automations/auto1/email/e1/recipients', { filter: { validationFailed: true }, limit: 1 })
+    expect(result.content[0].text).toBe('Stats for emailId e1: 3 sent, 0 failed, 0 opens (0 unique), 0 clicks (0 unique), 0 bounced, 0 complaints, 1 skipped by SES validation')
   })
 
   test('recipients passes filters and paginates', async () => {

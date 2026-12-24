@@ -5,6 +5,7 @@ import { timelineInputSchema, buildStatsQuery, formatTimeline } from './statsTim
 import { CONTACT_MERGE_TAGS } from './mergeTags.js'
 import { chamaileonInputSchema, chamaileonOutputSchema, missingUnsubscribeWarning, readChamaileonDocument, writeChamaileonDocument } from '../helpers/chamaileonDocument.js'
 import { splitTool } from './splitTool.js'
+import { countSkippedByValidation } from '../helpers/validationCount.js'
 
 const NODE_TYPES = ['delay', 'send-email', 'filter-audience', 'branch', 'complete', 'set-value', 'notify', 'manage-tags', 'webhook', 'condition']
 
@@ -750,7 +751,7 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
         automationId: z.string().optional(),
         automationName: z.string().optional().describe('Looked up automatically. Provide this if you do not already have the id.'),
         emailId: z.string().optional().describe('From the send-email/notify node\'s emailId, or from get_automation_stats.'),
-        from: z.string().optional().describe('Overview/email - only count email events on or after this date (ISO 8601). Contact counts are always all-time. Range max 366 days.'),
+        from: z.string().optional().describe('Overview/email - only count email events on or after this date (ISO 8601). Contact counts and the SES validation count are always all-time. Range max 366 days.'),
         to: z.string().optional().describe('Overview/email - only count email events on or before this date (ISO 8601).'),
         ...timelineInputSchema,
         email: z.string().optional().describe('Recipients - filter to a single recipient email address.'),
@@ -778,7 +779,9 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
             client.get(`/automations/${automationId}/stats`, range),
             client.get(`/automations/${automationId}`)
           ])
-          const { contacts, totals, emails } = stats
+          const { contacts, totals } = stats
+          const emails = await Promise.all(stats.emails.map(async email => ({ ...email, validation: await countSkippedByValidation(client, `/automations/${automationId}/email/${email.emailId}/recipients`) })))
+          totals.validation = emails.reduce((sum, email) => sum + email.validation, 0)
           const lines = [
             `"${automation.name}" (id ${automation._id}) - status: ${automation.status}`,
             `Contacts: ${contacts.total} total - ${contacts.active} active (running or waiting), ${contacts.completed} completed (including contacts removed with exclude_automation_contacts), ${contacts.error} errored`
@@ -804,8 +807,11 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
             const timeline = await client.get(`/automations/${automationId}/email/${args.emailId}/stats`, buildStatsQuery(args))
             return textResult(`emailId ${args.emailId} - ${formatTimeline(timeline)}`)
           }
-          const stats = await client.get(`/automations/${automationId}/email/${args.emailId}/stats`, range)
-          return textResult(`Stats for emailId ${args.emailId}: ${formatEmailStats(stats)}`)
+          const [stats, validation] = await Promise.all([
+            client.get(`/automations/${automationId}/email/${args.emailId}/stats`, range),
+            countSkippedByValidation(client, `/automations/${automationId}/email/${args.emailId}/recipients`)
+          ])
+          return textResult(`Stats for emailId ${args.emailId}: ${formatEmailStats({ ...stats, validation })}`)
         }
 
         const filter = {}
@@ -823,7 +829,7 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
           return textResult('No recipients match.')
         }
         const lines = result.items.map(r => {
-          const flags = ['bounced', 'validationFailed', 'complained', 'unsubscribed', 'paused', 'subscribed', 'resubscribed'].filter(f => r[f]).join(', ')
+          const flags = ['bounced', 'complained', 'unsubscribed', 'paused', 'subscribed', 'resubscribed'].filter(f => r[f]).join(', ')
           return `${r.email} - ${r.status}${r.sentAt ? ` at ${r.sentAt}` : ''}, ${r.opens || 0} opens, ${r.clicks || 0} clicks${flags ? ` (${flags})` : ''}`
         })
         const shownSoFar = (args.skip || 0) + result.items.length

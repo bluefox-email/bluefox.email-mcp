@@ -157,7 +157,7 @@ export function listSteps (sequence, prefix = '', steps = []) {
 }
 
 export function formatEmailStats (stats) {
-  return `${stats.sent} sent, ${stats.failed || 0} failed, ${stats.opens} opens (${stats.uniqueOpens} unique), ${stats.clicks} clicks (${stats.uniqueClicks} unique), ${stats.bounce} bounced, ${stats.complaint} complaints, ${stats.validation || 0} skipped by SES validation`
+  return `${stats.sent} sent, ${stats.failed || 0} failed, ${stats.opens} opens (${stats.uniqueOpens} unique), ${stats.clicks} clicks (${stats.uniqueClicks} unique), ${stats.bounce} bounced, ${stats.complaint} complaints, ${stats.validation} skipped by SES validation`
 }
 
 export function formatAutomationSummaryLine (automation) {
