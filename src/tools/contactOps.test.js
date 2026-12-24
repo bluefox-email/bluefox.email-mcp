@@ -164,8 +164,23 @@ describe('clean_contacts', () => {
 
     const result = await cleanContacts.handler({ reason: 'bounce' })
 
-    expect(client.get).toHaveBeenCalledWith('/suppression-list', { filter: { reason: 'bounce' }, limit: 'unlimited' })
+    expect(client.get).toHaveBeenCalledWith('/suppression-list', { filter: { reason: 'bounce' }, limit: 30, skip: 0 })
     expect(result.content[0].text).toBe('No contacts are suppressed for "bounce".')
+  })
+
+  test('pages through every suppressed entry, not just the first page', async () => {
+    const { client, clean_contacts: cleanContacts } = setup()
+    const firstPage = Array.from({ length: 30 }, (_, i) => ({ email: `c${i}@example.com` }))
+    client.get
+      .mockResolvedValueOnce({ count: 31, items: firstPage })
+      .mockResolvedValueOnce({ count: 31, items: [{ email: 'last@example.com' }] })
+    client.del.mockResolvedValue({})
+
+    const result = await cleanContacts.handler({ reason: 'bounce', deleteContacts: true })
+
+    expect(client.get).toHaveBeenCalledWith('/suppression-list', { filter: { reason: 'bounce' }, limit: 30, skip: 30 })
+    expect(client.del).toHaveBeenCalledWith('/contacts/last%40example.com')
+    expect(result.content[0].text).toBe('Deleted 31/31 contact(s).')
   })
 
   test('reports matching contacts without deleting by default', async () => {

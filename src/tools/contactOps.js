@@ -176,15 +176,19 @@ export function createContactOpsTools ({ client, resolveIdOrRequired, hosted }) 
         reason: z.enum(['bounce', 'complaint', 'validation'])
       },
       handler: async (args) => {
-        const list = await client.get('/suppression-list', { filter: { reason: args.reason }, limit: 'unlimited' })
-        if (!list.count) {
+        const emails = []
+        let page
+        do {
+          page = await client.get('/suppression-list', { filter: { reason: args.reason }, limit: 30, skip: emails.length })
+          emails.push(...page.items.map(item => item.email))
+        } while (page.items.length && emails.length < page.count)
+        if (!emails.length) {
           return textResult(`No contacts are suppressed for "${args.reason}".`)
         }
-        const emails = list.items.map(item => item.email)
 
         if (!args.deleteContacts) {
           const shown = emails.slice(0, MAX_FAILURES_SHOWN).join(', ')
-          return textResult(`${list.count} contact(s) suppressed for "${args.reason}": ${shown}${emails.length > MAX_FAILURES_SHOWN ? ', ...' : ''}. Use delete_suppressed_contacts to delete them.`)
+          return textResult(`${emails.length} contact(s) suppressed for "${args.reason}": ${shown}${emails.length > MAX_FAILURES_SHOWN ? ', ...' : ''}. Use delete_suppressed_contacts to delete them.`)
         }
 
         const { succeeded, failures } = await runPerContact(emails, email => client.del(`/contacts/${encodeURIComponent(email)}`).catch(err => {

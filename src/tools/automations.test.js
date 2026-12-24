@@ -230,7 +230,7 @@ describe('manage_automation_trigger', () => {
 
   test('set on a time-based trigger includes schedule/time/dayOf/nthOf, and reports staging when the result carries a draftTrigger', async () => {
     const { client, byName } = setup()
-    client.patch.mockResolvedValue({ trigger: { type: 'contact-added' }, draftTrigger: { type: 'time-based', schedule: 'weekly', dayOf: 'monday', time: '10:00' } })
+    client.patch.mockResolvedValue({ trigger: { type: 'contact-added' }, draftTrigger: { type: 'time-based', schedule: 'weekly', dayOf: [1], time: '10:00' } })
 
     const result = await byName.manage_automation_trigger.handler({
       action: 'set',
@@ -238,12 +238,12 @@ describe('manage_automation_trigger', () => {
       type: 'time-based',
       schedule: 'weekly',
       time: '10:00',
-      dayOf: 'monday',
+      dayOf: [1],
       nthOf: 2,
       confirm: true
     })
 
-    expect(client.patch).toHaveBeenCalledWith('/automations/auto1/trigger', { type: 'time-based', schedule: 'weekly', time: '10:00', dayOf: 'monday', nthOf: 2 })
+    expect(client.patch).toHaveBeenCalledWith('/automations/auto1/trigger', { type: 'time-based', schedule: 'weekly', time: '10:00', dayOf: [1], nthOf: 2 })
     expect(result.content[0].text).toContain('staged as a draft change')
   })
 })

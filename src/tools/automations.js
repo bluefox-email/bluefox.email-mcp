@@ -169,8 +169,8 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
         toValue: z.string().optional(),
         schedule: z.enum(['daily', 'weekday', 'weekly', 'monthly', 'monthly-on-the-nth']).optional().describe('When not using basedOnId/basedOnName, time-based.'),
         time: z.string().optional().describe('When not using basedOnId/basedOnName, time-based - "HH:MM", 24h. Defaults to 09:00.'),
-        dayOf: z.union([z.string(), z.array(z.string())]).optional().describe('When not using basedOnId/basedOnName, time-based - required for weekly/monthly/monthly-on-the-nth.'),
-        nthOf: z.number().optional().describe('When not using basedOnId/basedOnName, time-based monthly-on-the-nth - which occurrence (e.g. 2 for "the 2nd Tuesday").'),
+        dayOf: z.union([z.number(), z.array(z.number())]).optional().describe('When not using basedOnId/basedOnName, time-based - required for weekly/monthly/monthly-on-the-nth, numbers only: weekly - an array of weekdays (0 = Sunday, 1 = Monday ... 6 = Saturday); monthly - the day of the month (1-31); monthly-on-the-nth - one weekday (0-6).'),
+        nthOf: z.number().optional().describe('When not using basedOnId/basedOnName, time-based monthly-on-the-nth - which occurrence: 1-4 (e.g. 2 for "the 2nd Tuesday"), or -1 for the last one.'),
         runOnce: z.boolean().optional().describe('When not using basedOnId/basedOnName - whether a contact who already ran this automation before can enter it again the next time the trigger matches (false), or only ever enters once, forever (true, the default). Has no effect on time-based triggers, which always run on schedule for every matching contact regardless of this setting.'),
         confirm: z.boolean().optional().describe(CONFIRM_DESCRIPTION)
       },
@@ -276,8 +276,8 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
         toValue: z.string().optional(),
         schedule: z.enum(['daily', 'weekday', 'weekly', 'monthly', 'monthly-on-the-nth']).optional().describe('Time-based.'),
         time: z.string().optional().describe('Time-based - "HH:MM", 24h. Defaults to 09:00.'),
-        dayOf: z.union([z.string(), z.array(z.string())]).optional().describe('Time-based - required for weekly/monthly/monthly-on-the-nth.'),
-        nthOf: z.number().optional().describe('Time-based monthly-on-the-nth - which occurrence (e.g. 2 for "the 2nd Tuesday").'),
+        dayOf: z.union([z.number(), z.array(z.number())]).optional().describe('Time-based - required for weekly/monthly/monthly-on-the-nth, numbers only: weekly - an array of weekdays (0 = Sunday, 1 = Monday ... 6 = Saturday); monthly - the day of the month (1-31); monthly-on-the-nth - one weekday (0-6).'),
+        nthOf: z.number().optional().describe('Time-based monthly-on-the-nth - which occurrence: 1-4 (e.g. 2 for "the 2nd Tuesday"), or -1 for the last one.'),
         runOnce: z.boolean().optional().describe('Whether a contact who already ran this automation before can enter it again the next time the trigger matches (false), or only ever enters once, forever (true, the default). Has no effect on time-based triggers, which always run on schedule for every matching contact regardless of this setting.'),
         confirm: z.boolean().optional().describe(CONFIRM_DESCRIPTION)
       },
@@ -327,7 +327,7 @@ export function createAutomationTools ({ client, resolveIdOrRequired, resolveIdO
         segmentId: z.string().optional().describe('Exits on segment membership instead of operator/property/value/link (ignored when this is set). For a general engagement window (e.g. "opened anything in the last 7 days"), not for "opened this specific email" - use operator is-opened with value set to the email\'s id for that.'),
         segmentName: z.string().optional().describe('Same as segmentId, by segment name.'),
         excludeUnengaged: z.boolean().optional(),
-        leaveSegment: z.boolean().optional().describe('Also removes the contact from the matched segment when they exit.'),
+        leaveSegment: z.boolean().optional().describe('With segmentId: the contact exits when they are no longer in the segment, instead of when they are in it.'),
         confirm: z.boolean().optional().describe(CONFIRM_DESCRIPTION)
       },
       handler: async (args) => {
