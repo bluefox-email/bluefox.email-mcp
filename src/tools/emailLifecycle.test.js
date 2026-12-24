@@ -188,8 +188,27 @@ describe('get_email', () => {
 
     const result = await getEmail.handler({ type: 'campaign' })
 
-    expect(client.get).toHaveBeenCalledWith('/campaigns', { limit: 30 })
+    expect(client.get).toHaveBeenCalledWith('/campaigns', { limit: 30, skip: undefined })
     expect(result.content[0].text).toBe('2 campaign(s): Summer Sale, Winter Sale.')
+  })
+
+  test('pages through the list with limit and skip', async () => {
+    const { client, get_email: getEmail } = setup()
+    client.get.mockResolvedValue({ count: 50, items: [{ name: 'Email 11' }, { name: 'Email 12' }] })
+
+    const result = await getEmail.handler({ type: 'campaign', limit: 2, skip: 10 })
+
+    expect(client.get).toHaveBeenCalledWith('/campaigns', { limit: 2, skip: 10 })
+    expect(result.content[0].text).toBe('50 campaign(s) total, showing 2: Email 11, Email 12 (38 more - pass skip=12 for the next page).')
+  })
+
+  test('omits the more note on the last page', async () => {
+    const { client, get_email: getEmail } = setup()
+    client.get.mockResolvedValue({ count: 32, items: [{ name: 'Email 31' }, { name: 'Email 32' }] })
+
+    const result = await getEmail.handler({ type: 'campaign', skip: 30 })
+
+    expect(result.content[0].text).toBe('32 campaign(s) total, showing 2: Email 31, Email 32.')
   })
 
   test('reports when there are no emails of that type yet', async () => {
@@ -205,7 +224,7 @@ describe('get_email', () => {
     client.get.mockResolvedValue({ count: 5, items: [{ name: 'Order Confirmation' }] })
 
     const result = await getEmail.handler({ type: 'transactional' })
-    expect(result.content[0].text).toBe('5 transactional email(s): Order Confirmation (more not shown).')
+    expect(result.content[0].text).toBe('5 transactional email(s) total, showing 1: Order Confirmation (4 more - pass skip=1 for the next page).')
   })
 
   test('returns an hourly breakdown when an interval and metric are given', async () => {
@@ -247,6 +266,9 @@ describe('get_email', () => {
           feeds: [{ url: 'https://example.com/feed.xml', feedType: 'rss-xml', variableName: 'news', maxItems: 5, required: true, availableFields: ['title', 'link'] }]
         }
       }
+      if (path === '/campaigns/campaign123/recipients') {
+        return { count: 4 }
+      }
       return { sent: 100, failed: 3, opens: 40, uniqueOpens: 35, clicks: 10, uniqueClicks: 8, bounce: 2, complaint: 0 }
     })
 
@@ -267,7 +289,7 @@ describe('get_email', () => {
     expect(text).toContain('Open tracking: off')
     expect(text).toContain('Click tracking: on')
     expect(text).toContain('- news: https://example.com/feed.xml (rss-xml), maxItems 5, required: yes, available fields: title, link')
-    expect(text).toContain('Stats: 100 sent, 3 failed, 40 opens (35 unique), 10 clicks (8 unique), 2 bounced, 0 complaints.')
+    expect(text).toContain('Stats: 100 sent, 3 failed, 40 opens (35 unique), 10 clicks (8 unique), 2 bounced, 0 complaints, 4 skipped by SES validation.')
   })
 
   test('defaults the time zone to UTC when scheduled without one, and falls back to a "(no variableName)" placeholder and "unlimited"/"no" defaults on a bare feed', async () => {
@@ -280,6 +302,7 @@ describe('get_email', () => {
           subject: 'Big discounts',
           status: 'scheduled',
           scheduledTo: '2026-08-01T08:00:00.000Z',
+          trackClicks: false,
           feeds: [{ url: 'https://example.com/feed.xml', feedType: 'json' }]
         }
       }
@@ -291,6 +314,7 @@ describe('get_email', () => {
 
     expect(text).toContain('(time zone: UTC)')
     expect(text).toContain('Web version: off')
+    expect(text).toContain('Click tracking: off')
     expect(text).toContain('- (no variableName): https://example.com/feed.xml (json), maxItems unlimited, required: no')
   })
 
@@ -396,7 +420,7 @@ describe('get_email_recipients', () => {
       count: 3,
       items: [
         { email: 'a@example.com', status: 'sent', opens: 2, clicks: 1, bounced: false, complained: false, unsubscribed: true, paused: false, subscribed: false, resubscribed: false },
-        { email: 'b@example.com', status: 'failed', opens: 0, clicks: 0, bounced: false, complained: false, unsubscribed: false, paused: false, subscribed: false, resubscribed: false }
+        { email: 'b@example.com', status: 'failed', opens: 0, clicks: 0, bounced: true, complained: false, unsubscribed: false, paused: false, subscribed: false, resubscribed: false }
       ]
     })
 
@@ -405,7 +429,7 @@ describe('get_email_recipients', () => {
     expect(result.content[0].text).toBe(
       '3 recipient(s) total, showing 2 (1 more - pass skip=2 for the next page):\n' +
       'a@example.com - sent, 2 opens, 1 clicks (unsubscribed)\n' +
-      'b@example.com - failed, 0 opens, 0 clicks'
+      'b@example.com - failed, 0 opens, 0 clicks (bounced)'
     )
   })
 
@@ -466,6 +490,7 @@ describe('get_email_recipients', () => {
       opened: true,
       clicked: false,
       bounced: true,
+      validationFailed: true,
       complained: false,
       unsubscribed: true,
       paused: false,
@@ -488,6 +513,7 @@ describe('get_email_recipients', () => {
         opened: true,
         clicked: false,
         bounced: true,
+        validationFailed: true,
         complained: false,
         unsubscribed: true,
         paused: false,

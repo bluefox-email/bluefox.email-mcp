@@ -5,11 +5,12 @@ import path from 'path'
 import { createTemplateTools } from './templates.js'
 import { createResolveId } from '../helpers/resolveId.js'
 import { createFakeClient } from '../helpers/fakeClient.js'
+import { actionHandle } from '../helpers/actionHandle.js'
 
 function setup () {
   const client = createFakeClient()
   const { resolveIdOrRequired } = createResolveId(client)
-  const [manageTemplates] = createTemplateTools({ client, resolveIdOrRequired })
+  const manageTemplates = actionHandle(createTemplateTools({ client, resolveIdOrRequired }), { list: 'list_templates', get: 'get_template', create: 'create_template', update: 'update_template', delete: 'delete_template' })
   return { client, manageTemplates }
 }
 

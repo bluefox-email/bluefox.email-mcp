@@ -158,7 +158,7 @@ of connecting in a broken state.
 
 ## Tools
 
-52 tools, grouped by area below. You can refer to things by name (a subscriber list, a campaign, a sender identity,
+125 tools, one task each, grouped by area below. You can refer to things by name (a subscriber list, a campaign, a sender identity,
 ...) - the server looks up the matching id for you, you never need to know or pass raw ids yourself.
 
 ### Emails (campaigns, transactional, triggered)
@@ -171,7 +171,7 @@ of connecting in a broken state.
 | `create_triggered_email` | Create a triggered email for a subscriber list. |
 | `send_triggered_email` | Send a triggered email to a list (or specific recipients). |
 | `update_email` | Update a campaign/transactional/triggered email; also cancels/reschedules a campaign. |
-| `get_email` | Look up one email (with stats) or list all of a given type. |
+| `get_email` | Look up one email (with stats) or list all of a given type, 30 per page (`limit`/`skip`). |
 | `get_email_recipients` | Per-recipient detail for one send - who received/opened/clicked/bounced/unsubscribed, paginated. |
 | `list_email_error_log` | Send-processing and delivery errors for a campaign/transactional/triggered email, last 30 days. |
 | `delete_email` | Delete a campaign or triggered email. |
@@ -182,10 +182,12 @@ of connecting in a broken state.
 | Tool | What it does |
 |---|---|
 | `create_contact` / `get_contact` / `update_contact` / `delete_contact` | Manage a single contact. |
+| `get_contact_activity` | A contact's timeline, newest first: emails sent, opens, clicks, subscription changes, bounces/complaints. |
 | `list_contacts` | List contacts, filtered by subscriber list (and status), saved segment, tags, and/or custom field values. |
 | `import_contacts` | Bulk-create (or subscribe) many contacts at once from a list of rows. |
-| `bulk_update_contacts` | Apply one action (delete, tag/untag, suppress, subscribe/unsubscribe) to many contacts by email. |
-| `clean_contacts` | Find (and optionally delete) contacts already suppressed for bounce or complaint. |
+| `bulk_delete_contacts` / `bulk_add_contact_tags` / `bulk_remove_contact_tags` / `bulk_suppress_contacts` | Delete, tag, untag, or suppress many contacts by email. |
+| `bulk_subscribe_contacts_to_list` / `bulk_unsubscribe_contacts_from_list` | Subscribe or unsubscribe many existing contacts on one list. |
+| `find_suppressed_contacts` / `delete_suppressed_contacts` | Find, or delete, contacts already suppressed for bounce, complaint, or validation. Deleting requires `confirm: true`. |
 | `export_contacts` | Export every contact on the project to a local CSV file. |
 | `resend_verification_email` | Resend the double opt-in confirmation email to a still-unverified list subscriber. |
 
@@ -216,15 +218,18 @@ of connecting in a broken state.
 
 | Tool | What it does |
 |---|---|
-| `manage_segment` | List/create/get/update/delete segments (contact-property and engagement conditions). |
-| `manage_project_settings` | Get/update the project's name, logo, "unengaged contact" definition, auto-remove-on-bounce/complaint behavior, and domain whitelist. |
-| `manage_design_system` | Get the project's design system, or set/reset style overrides (colors, fonts, button/text/divider styles). |
-| `manage_sending_setup` | List/add/remove/check sending domains and sender identities. |
-| `manage_webhook` | Get/set/remove the project's webhook. |
+| `list_segments` / `get_segment` / `create_segment` / `update_segment` / `delete_segment` | Segments (contact-property and engagement conditions). |
+| `get_project_settings` / `update_project_settings` | Get/update the project's name, logo, "unengaged contact" definition, auto-remove-on-bounce/complaint behavior, domain whitelist, and the bluefox.email badge (paying accounts can remove it). |
+| `get_design_system` / `set_design_system_overrides` / `reset_design_system_overrides` | Get the project's design system, or set/reset style overrides (colors, fonts, button/text/divider styles). |
+| `list_sending_domains` / `get_sending_domain` / `add_sending_domain` / `check_sending_domain_dns` / `delete_sending_domain` | Sending domains and their DNS. |
+| `list_sender_identities` / `get_sender_identity` / `create_sender_identity` / `set_default_sender_identity` / `delete_sender_identity` | Sender identities (from-addresses). |
+| `list_sending_regions` | AWS regions the project can send from. |
+| `get_webhook` / `set_webhook` / `delete_webhook` | Get/set/remove the project's webhook. |
 | `test_webhook` | Fire a synthetic event at the project's configured webhook URL to confirm it's reachable and signed correctly. |
-| `manage_contact_fields_and_tags` | Manage custom contact field definitions and contact tags. |
-| `manage_suppression_list` | List/add/remove entries on this project's suppression list. |
-| `manage_templates` | List/get/rename/delete templates, or create one by duplicating an existing template's content (metadata only - can't author template content from scratch, see Limitations). |
+| `list_contact_fields` / `create_contact_field` / `delete_contact_field` | Custom contact field definitions. |
+| `list_contact_tags` / `create_contact_tag` / `rename_contact_tag` / `delete_contact_tag` | Contact tags. |
+| `list_suppression_list` / `add_to_suppression_list` / `remove_from_suppression_list` | This project's suppression list. |
+| `list_templates` / `get_template` / `create_template` / `update_template` / `delete_template` | List/get/rename/delete templates, or create one by duplicating an existing template's content (metadata only - can't author template content from scratch, see Limitations). |
 
 ### Production access and sending limits
 
@@ -249,6 +254,28 @@ of connecting in a broken state.
 A well-behaved agent should ask you for details that matter (like a campaign's preview text) instead of guessing,
 and look up your real options (like your actual subscriber lists) instead of asking you for raw ids.
 
+### Automations
+
+| Tool | What it does |
+|---|---|
+| `list_automations` / `get_automation` / `create_automation` / `rename_automation` / `delete_automation` | Automations themselves. |
+| `get_automation_trigger` / `set_automation_trigger` | What makes contacts enter. |
+| `get_automation_exit_criteria` / `set_automation_exit_criteria` / `clear_automation_exit_criteria` | What removes contacts part-way through. |
+| `add_automation_step` / `update_automation_step` / `delete_automation_step` / `restore_automation_step` | The steps in the sequence. |
+| `list_automation_emails` / `get_automation_email` / `update_automation_email` | The email behind each send step. |
+| `get_automation_step_counts` / `list_automation_step_contacts` / `exclude_automation_contacts` | Who is at each step right now, and removing them. |
+| `get_automation_stats` / `get_automation_email_stats` / `get_automation_email_recipients` | Contacts and email stats for an automation, one of its emails, and who received it. |
+| `activate_automation` / `pause_automation` / `resume_automation` / `merge_automation_draft` / `discard_automation_draft` | Going live and handling staged changes (each needs confirmation). |
+
+### Image gallery
+
+| Tool | What it does |
+|---|---|
+| `list_gallery_folders` / `create_gallery_folder` / `rename_gallery_folder` / `delete_gallery_folder` | Gallery folders. |
+| `list_gallery_images` / `upload_gallery_image` / `rename_gallery_image` / `delete_gallery_image` | Gallery images. |
+
+Every tool is labeled for the AI client: `readOnlyHint` for tools that only read, `destructiveHint` for tools that change or remove existing data, and `openWorldHint` for tools that send email or reach outside bluefox.email.
+
 ## Limitations
 
 - **No date-range filtering** on list tools - "campaigns from this month" relies on the agent filtering the
@@ -257,7 +284,7 @@ and look up your real options (like your actual subscriber lists) instead of ask
   written by the agent or exported with `chamaileonJsonOutputPath`. An email can't be created straight from a saved
   template - export the template's JSON and upload that instead.
 - **API keys** can't be read or changed through this server - manage those from Project Settings in the app. (The
-  domain whitelist can be changed, via `manage_project_settings`.)
+  domain whitelist can be changed, via `update_project_settings`.)
 - **Webhook `secretKey`** must match one of the project's existing API keys, which this server can't look up for
   you - get it from Project Settings > API Keys & Domain Whitelist.
 

@@ -124,7 +124,7 @@ describe('hosted MCP app', () => {
 
     const list = await mcpRequest(token.access_token, { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} })
     const { result } = await list.json()
-    const gallery = result.tools.find(tool => tool.name === 'manage_gallery')
+    const gallery = result.tools.find(tool => tool.name === 'upload_gallery_image')
     expect(gallery.inputSchema.properties.imagePath).toBeUndefined()
     expect(gallery.inputSchema.properties.project.description).toBe(`The only connected project is "Shop" (${PROJECT_ID}, full access).`)
     expect(gallery.inputSchema.required || []).not.toContain('project')

@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import { createDesignSystemTools } from './designSystem.js'
 import { createFakeClient } from '../helpers/fakeClient.js'
+import { actionHandle } from '../helpers/actionHandle.js'
 
 function setup () {
   const client = createFakeClient()
-  const [manageDesignSystem] = createDesignSystemTools({ client })
+  const manageDesignSystem = actionHandle(createDesignSystemTools({ client }), { get: 'get_design_system', set_overrides: 'set_design_system_overrides', reset_overrides: 'reset_design_system_overrides' })
   return { client, manageDesignSystem }
 }
 

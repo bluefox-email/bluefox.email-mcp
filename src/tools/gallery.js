@@ -3,6 +3,7 @@ import path from 'path'
 import { z } from 'zod'
 import { textResult, ResolveError } from '../helpers/errors.js'
 import { fetchPublicUrl } from '../helpers/fetchPublicUrl.js'
+import { splitTool } from './splitTool.js'
 
 const extensionToContentType = {
   jpg: 'image/jpeg',
@@ -111,23 +112,18 @@ function formatTopLevelFolders (list) {
 }
 
 export function createGalleryTools ({ client, hosted }) {
+  const topLevel = 'The gallery includes the project\'s own folders and any account-wide shared folder (one usable from every project in the account, e.g. "Company Logos") - but never another project\'s own private folders. The top level is this project\'s own space: it has no folder id of its own and can\'t be renamed or deleted - omit parentFolderId to work there.'
   return [
-    {
-      name: 'manage_gallery',
-      config: {
-        title: 'Manage the project\'s image gallery',
-        description: `Browses and manages this project's media gallery - a folder tree of images (logos, product photos, etc.) that can be used when building emails. This includes both the project's own folders and any account-wide shared folder (one usable from every project in the account, e.g. "Company Logos") - but never another project's own private folders. The top level of the gallery is this project's own space - it has no folder entry or id of its own, so there is nothing named after the project to open: you are always already inside it, and it can't be renamed or deleted here. Omit parentFolderId to operate at that top level. list_folders at the top level lists the project folder itself as the first entry (no id - reach it by omitting parentFolderId), followed by the project's own top-level folders and any shared ones; list_images at the top level prefixes a "Project folder: <name>" line. To add an image, pass upload_image a web link (imageUrl)${hosted ? '' : ' or a local file path (imagePath)'} directly - the server fetches the bytes itself, so you never need to download or base64-encode anything.`,
-        inputSchema: {
-          action: z.enum(['list_folders', 'create_folder', 'rename_folder', 'delete_folder', 'list_images', 'upload_image', 'rename_image', 'delete_image']),
-          parentFolderId: z.string().optional().describe('list_folders/list_images/create_folder/upload_image - the folder to operate within. Omit for the top level of the gallery. Get folder ids from list_folders.'),
-          folderId: z.string().optional().describe('rename_folder/delete_folder, required - the folder to act on. Get it from list_folders.'),
-          imageId: z.string().optional().describe('rename_image/delete_image, required - the image to act on. Get it from list_images.'),
-          name: z.string().optional().describe('create_folder (required, new folder name) / rename_folder (required, new name) / rename_image (required, new name) / upload_image (optional gallery display name, defaults to the file name).'),
-          imageUrl: z.string().optional().describe('upload_image - an http(s) URL to fetch the image from. Use this for an image that is already on the web: pass the link directly, do not download or encode it yourself.'),
-          imagePath: z.string().optional().describe('upload_image - a path to an image file on this machine. Use this for a local file: pass the path directly, do not read or encode it yourself.'),
-          imageBase64: z.string().optional().describe('upload_image fallback - the raw image bytes, base64-encoded. Only use this when there is no URL or local path, e.g. an image pasted straight into the chat. Requires imageFileName.'),
-          imageFileName: z.string().optional().describe('upload_image - required only with imageBase64: a filename ending in .jpg, .jpeg, .png, or .gif, used to determine the image type.')
-        }
+    ...splitTool({
+      inputSchema: {
+        parentFolderId: z.string().optional(),
+        folderId: z.string().optional().describe('Required - the folder to act on. Get it from list_gallery_folders.'),
+        imageId: z.string().optional().describe('Required - the image to act on. Get it from list_gallery_images.'),
+        name: z.string().optional(),
+        imageUrl: z.string().optional().describe('An http(s) URL to fetch the image from. Use this for an image that is already on the web: pass the link directly, do not download or encode it yourself.'),
+        imagePath: z.string().optional().describe('A path to an image file on this machine. Use this for a local file: pass the path directly, do not read or encode it yourself.'),
+        imageBase64: z.string().optional().describe('Fallback - the raw image bytes, base64-encoded. Only use this when there is no URL or local path, e.g. an image pasted straight into the chat. Requires imageFileName.'),
+        imageFileName: z.string().optional().describe('Required only with imageBase64: a filename ending in .jpg, .jpeg, .png, or .gif, used to determine the image type.')
       },
       handler: async (args) => {
         if (args.action === 'list_folders') {
@@ -187,6 +183,68 @@ export function createGalleryTools ({ client, hosted }) {
         await client.del(`/gallery/images/${args.imageId}`)
         return textResult('Deleted the image.')
       }
-    }
+    }, [
+      {
+        name: 'list_gallery_folders',
+        title: 'List gallery folders',
+        description: `Lists folders in this project's image gallery - a folder tree of images (logos, product photos, etc.) used when building emails. ${topLevel} At the top level, the project folder itself is listed first (no id - reach it by omitting parentFolderId), followed by the project's own top-level folders and any shared ones.`,
+        fixed: { action: 'list_folders' },
+        params: { parentFolderId: 'The folder to list inside. Omit for the top level of the gallery.' }
+      },
+      {
+        name: 'list_gallery_images',
+        title: 'List gallery images',
+        description: `Lists images in one folder of this project's image gallery, with their URLs. ${topLevel} At the top level the list starts with a "Project folder: <name>" line.`,
+        fixed: { action: 'list_images' },
+        params: { parentFolderId: 'The folder to list inside. Omit for the top level of the gallery.' }
+      },
+      {
+        name: 'create_gallery_folder',
+        title: 'Create a gallery folder',
+        description: `Creates a folder in this project's image gallery. ${topLevel}`,
+        fixed: { action: 'create_folder' },
+        required: ['name'],
+        params: { name: 'Required - the new folder\'s name.', parentFolderId: 'The folder to create it in. Omit for the top level of the gallery.' }
+      },
+      {
+        name: 'rename_gallery_folder',
+        title: 'Rename a gallery folder',
+        description: 'Renames a folder in this project\'s image gallery.',
+        fixed: { action: 'rename_folder' },
+        required: ['folderId', 'name'],
+        params: { folderId: true, name: 'Required - the new name.' }
+      },
+      {
+        name: 'delete_gallery_folder',
+        title: 'Delete a gallery folder',
+        description: 'Deletes a folder from this project\'s image gallery, along with every folder and image inside it.',
+        fixed: { action: 'delete_folder' },
+        required: ['folderId'],
+        params: { folderId: true }
+      },
+      {
+        name: 'upload_gallery_image',
+        title: 'Upload an image to the gallery',
+        description: `Adds an image to this project's image gallery. Pass a web link (imageUrl)${hosted ? '' : ' or a local file path (imagePath)'} directly - the server fetches the bytes itself, so you never need to download or base64-encode anything.`,
+        fixed: { action: 'upload_image' },
+        params: { imageUrl: true, imagePath: true, imageBase64: true, imageFileName: true, name: 'Gallery display name. Defaults to the file name.', parentFolderId: 'The folder to put it in. Omit for the top level of the gallery.' }
+      },
+      {
+        name: 'rename_gallery_image',
+        title: 'Rename a gallery image',
+        description: 'Renames an image in this project\'s image gallery.',
+        fixed: { action: 'rename_image' },
+        required: ['imageId', 'name'],
+        params: { imageId: true, name: 'Required - the new name.' }
+      },
+      {
+        name: 'delete_gallery_image',
+        title: 'Delete a gallery image',
+        description: 'Deletes an image from this project\'s image gallery. Emails that already use its URL may show a broken image.',
+        fixed: { action: 'delete_image' },
+        required: ['imageId'],
+        params: { imageId: true }
+      }
+    ])
   ]
 }

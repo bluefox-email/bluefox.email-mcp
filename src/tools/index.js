@@ -23,6 +23,7 @@ import { createContactOpsTools } from './contactOps.js'
 import { createProjectSetupTools } from './projectSetup.js'
 import { createAutomationTools } from './automations.js'
 import { createGalleryTools } from './gallery.js'
+import { toolAnnotations } from './annotations.js'
 
 export function collectTools (deps) {
   return [
@@ -73,7 +74,7 @@ function hostedInputSchema (values) {
 
 export function registerTools (server, deps) {
   for (const tool of collectTools(deps)) {
-    server.registerTool(tool.name, tool.config, async (args, extra) => {
+    server.registerTool(tool.name, { ...tool.config, annotations: toolAnnotations(tool.name) }, async (args, extra) => {
       try {
         return await tool.handler(args, extra)
       } catch (err) {
@@ -109,7 +110,7 @@ export function registerHostedTools (server, projects) {
     : z.string().optional().describe(`The only connected project is ${names}.`)
 
   toolSets[0].forEach((tool, index) => {
-    const config = { ...tool.config, description: hostedText(tool.config.description), inputSchema: { ...hostedInputSchema(tool.config.inputSchema), project: projectParam } }
+    const config = { ...tool.config, description: hostedText(tool.config.description), inputSchema: { ...hostedInputSchema(tool.config.inputSchema), project: projectParam }, annotations: toolAnnotations(tool.name, { hosted: true }) }
     server.registerTool(tool.name, config, async ({ project, ...args }, extra) => {
       const selected = project ? projects.find(item => item.projectId === project || item.name.toLowerCase() === project.toLowerCase()) : projects[0]
       if (!selected) {

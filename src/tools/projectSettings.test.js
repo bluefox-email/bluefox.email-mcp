@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import { createProjectSettingsTools } from './projectSettings.js'
+import { actionHandle } from '../helpers/actionHandle.js'
 import { createFakeClient } from '../helpers/fakeClient.js'
 
 function setup () {
   const client = createFakeClient()
-  const [manageProjectSettings] = createProjectSettingsTools({ client })
+  const manageProjectSettings = actionHandle(createProjectSettingsTools({ client }), { get: 'get_project_settings', update: 'update_project_settings' })
   return { client, manageProjectSettings }
 }
 
@@ -82,6 +83,38 @@ describe('manage_project_settings', () => {
 
     const result = await manageProjectSettings.handler({ action: 'get' })
     expect(result.content[0].text).toContain('custom subscription preferences URL: example.com/preferences')
+  })
+
+  test('get reports the badge as shown by default and removed when premium', async () => {
+    const { client, manageProjectSettings } = setup()
+    client.get.mockResolvedValueOnce({ name: 'My Project', status: 'sandbox' })
+    client.get.mockResolvedValueOnce({ name: 'My Project', status: 'sandbox', premium: true })
+
+    const shown = await manageProjectSettings.handler({ action: 'get' })
+    const removed = await manageProjectSettings.handler({ action: 'get' })
+
+    expect(shown.content[0].text).toContain('bluefox.email badge: shown')
+    expect(removed.content[0].text).toContain('bluefox.email badge: removed')
+  })
+
+  test('update removes the badge by sending premium true', async () => {
+    const { client, manageProjectSettings } = setup()
+    client.patch.mockResolvedValue({ name: 'My Project', status: 'production', premium: true })
+
+    const result = await manageProjectSettings.handler({ action: 'update', removeBadge: true })
+
+    expect(client.patch).toHaveBeenCalledWith('', { premium: true })
+    expect(result.content[0].text).toContain('bluefox.email badge: removed')
+  })
+
+  test('update shows the badge again by sending premium false', async () => {
+    const { client, manageProjectSettings } = setup()
+    client.patch.mockResolvedValue({ name: 'My Project', status: 'production', premium: false })
+
+    const result = await manageProjectSettings.handler({ action: 'update', removeBadge: false })
+
+    expect(client.patch).toHaveBeenCalledWith('', { premium: false })
+    expect(result.content[0].text).toContain('bluefox.email badge: shown')
   })
 
   test('update sends only the given fields and returns the resulting full settings', async () => {

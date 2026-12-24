@@ -5,6 +5,7 @@ import { feedsSchema } from './feedsSchema.js'
 import { CONTACT_MERGE_TAGS, WEB_VERSION_MERGE_TAG } from './mergeTags.js'
 import { chamaileonInputSchema, chamaileonOutputSchema, missingUnsubscribeWarning, readChamaileonDocument, writeChamaileonDocument } from '../helpers/chamaileonDocument.js'
 import { rangeInputSchema, timelineInputSchema, buildStatsQuery, formatTimeline } from './statsTimeline.js'
+import { countSkippedByValidation } from '../helpers/validationCount.js'
 
 const RESOURCE_PATH = {
   campaign: '/campaigns',
@@ -63,7 +64,7 @@ export function formatEmailDetail (type, detail, stats, chamaileonShown) {
     ).join('\n')}`)
   }
   if (stats) {
-    lines.push(`Stats: ${stats.sent} sent, ${stats.failed || 0} failed, ${stats.opens} opens (${stats.uniqueOpens} unique), ${stats.clicks} clicks (${stats.uniqueClicks} unique), ${stats.bounce} bounced, ${stats.complaint} complaints.`)
+    lines.push(`Stats: ${stats.sent} sent, ${stats.failed || 0} failed, ${stats.opens} opens (${stats.uniqueOpens} unique), ${stats.clicks} clicks (${stats.uniqueClicks} unique), ${stats.bounce} bounced, ${stats.complaint} complaints, ${stats.validation} skipped by SES validation.`)
   }
   return lines.join('\n')
 }
@@ -215,6 +216,8 @@ export function createEmailLifecycleTools ({ client, resolveId, resolveIdOptiona
           type: z.enum(['campaign', 'transactional', 'triggered']),
           emailId: z.string().optional(),
           emailName: z.string().optional().describe('Omit both this and emailId to list every email of this type instead.'),
+          limit: z.number().optional().describe('List mode only. Max emails per page, defaults to and is capped at 30.'),
+          skip: z.number().optional().describe('List mode only. Number of emails to skip, for the next page.'),
           ...rangeInputSchema,
           ...timelineInputSchema,
           ...chamaileonOutputSchema
@@ -224,12 +227,15 @@ export function createEmailLifecycleTools ({ client, resolveId, resolveIdOptiona
         const resourcePath = RESOURCE_PATH[args.type]
 
         if (!args.emailId && !args.emailName) {
-          const list = await client.get(resourcePath, { limit: 30 })
+          const list = await client.get(resourcePath, { limit: args.limit || 30, skip: args.skip })
           if (list.count === 0) {
             return textResult(`This project has no ${LABEL[args.type]}s yet.`)
           }
           const names = list.items.map(item => item.name).join(', ')
-          return textResult(`${list.count} ${LABEL[args.type]}(s): ${names}${list.count > list.items.length ? ' (more not shown)' : ''}.`)
+          const shownSoFar = (args.skip || 0) + list.items.length
+          const more = shownSoFar < list.count ? ` (${list.count - shownSoFar} more - pass skip=${shownSoFar} for the next page)` : ''
+          const showing = list.items.length < list.count ? ` total, showing ${list.items.length}` : ''
+          return textResult(`${list.count} ${LABEL[args.type]}(s)${showing}: ${names}${more}.`)
         }
 
         const id = await resolveEmailId(args.type, { id: args.emailId, name: args.emailName })
@@ -241,7 +247,8 @@ export function createEmailLifecycleTools ({ client, resolveId, resolveIdOptiona
         if (args.interval || args.metric) {
           return textResult(`"${detail.name}" (id ${detail._id}) - ${formatTimeline(stats)}${saved}`)
         }
-        return textResult(formatEmailDetail(args.type, detail, stats, Boolean(saved)) + saved)
+        const validation = await countSkippedByValidation(client, `${resourcePath}/${id}/recipients`)
+        return textResult(formatEmailDetail(args.type, detail, { ...stats, validation }, Boolean(saved)) + saved)
       }
     },
     {
@@ -258,6 +265,7 @@ export function createEmailLifecycleTools ({ client, resolveId, resolveIdOptiona
           opened: z.boolean().optional().describe('Filter to recipients who did/did not open this send.'),
           clicked: z.boolean().optional().describe('Filter to recipients who did/did not click a link in this send.'),
           bounced: z.boolean().optional(),
+          validationFailed: z.boolean().optional().describe('Filter to recipients whose send SES Auto Validation did/did not skip as likely undeliverable.'),
           complained: z.boolean().optional(),
           unsubscribed: z.boolean().optional().describe('Filter to recipients who did/did not unsubscribe via this specific send\'s link.'),
           paused: z.boolean().optional(),
@@ -288,6 +296,9 @@ export function createEmailLifecycleTools ({ client, resolveId, resolveIdOptiona
         }
         if (args.bounced !== undefined) {
           filter.bounced = args.bounced
+        }
+        if (args.validationFailed !== undefined) {
+          filter.validationFailed = args.validationFailed
         }
         if (args.complained !== undefined) {
           filter.complained = args.complained

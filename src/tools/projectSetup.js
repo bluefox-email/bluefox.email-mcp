@@ -158,7 +158,7 @@ export function createProjectSetupTools ({ client, hosted }) {
         title: 'Export a domain\'s DNS records as CSV',
         description: `Exports a domain's required DNS records (DKIM, SPF, DMARC, MX) as CSV${hosted ? ' and returns it in the reply' : ' to a local file and reports the saved path'} - handy for handing to whoever manages DNS.`,
         inputSchema: {
-          domainId: z.string().describe('Use manage_sending_setup (resource: domain, action: list) to find this.')
+          domainId: z.string().describe('Use list_sending_domains to find this.')
         }
       },
       handler: async (args) => {

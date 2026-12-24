@@ -2,11 +2,12 @@ import { describe, expect, test } from 'vitest'
 import { createContactFieldsAndTagsTools } from './contactFieldsAndTags.js'
 import { createResolveId } from '../helpers/resolveId.js'
 import { createFakeClient } from '../helpers/fakeClient.js'
+import { actionHandle } from '../helpers/actionHandle.js'
 
 function setup () {
   const client = createFakeClient()
   const { resolveIdOrRequired } = createResolveId(client)
-  const [manageContactFieldsAndTags] = createContactFieldsAndTagsTools({ client, resolveIdOrRequired })
+  const manageContactFieldsAndTags = actionHandle(createContactFieldsAndTagsTools({ client, resolveIdOrRequired }), args => ({ field: { list: 'list_contact_fields', create: 'create_contact_field', delete: 'delete_contact_field' }, tag: { list: 'list_contact_tags', create: 'create_contact_tag', update: 'rename_contact_tag', delete: 'delete_contact_tag' } })[args.resource][args.action])
   return { client, manageContactFieldsAndTags }
 }
 
@@ -45,13 +46,6 @@ describe('manage_contact_fields_and_tags - fields', () => {
 
     expect(client.del).toHaveBeenCalledWith('/contacts/fields/plan')
     expect(result.content[0].text).toBe('Deleted custom field "plan".')
-  })
-
-  test('update is not supported for fields', async () => {
-    const { manageContactFieldsAndTags } = setup()
-
-    await expect(manageContactFieldsAndTags.handler({ resource: 'field', action: 'update', fieldName: 'plan' }))
-      .rejects.toThrow('action "update" is not supported for resource "field"')
   })
 })
 

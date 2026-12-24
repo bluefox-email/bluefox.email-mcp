@@ -1,10 +1,11 @@
 import { describe, expect, test } from 'vitest'
 import { createSuppressionListTools } from './suppressionList.js'
 import { createFakeClient } from '../helpers/fakeClient.js'
+import { actionHandle } from '../helpers/actionHandle.js'
 
 function setup () {
   const client = createFakeClient()
-  const [manageSuppressionList] = createSuppressionListTools({ client })
+  const manageSuppressionList = actionHandle(createSuppressionListTools({ client }), { list: 'list_suppression_list', add: 'add_to_suppression_list', remove: 'remove_from_suppression_list' })
   return { client, manageSuppressionList }
 }
 

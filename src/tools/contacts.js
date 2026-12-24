@@ -6,7 +6,7 @@ import { formatCondition } from './segments.js'
 const customFieldsSchema = z.record(z.any()).optional().describe('Custom contact field values, keyed by field name (e.g. {"plan": "pro"}) - a name that is not already a registered custom field on this project is silently dropped, not an error.')
 
 // Contacts have no built-in "name" attribute - it only persists once a custom field literally called "name"
-// is registered (see manage_contact_fields_and_tags). Auto-register it on first use so this just works, instead
+// is registered (see create_contact_field). Auto-register it on first use so this just works, instead
 // of silently no-op'ing like any other unregistered custom field would.
 async function ensureNameField (client) {
   const fields = await client.get('/contacts/fields')
@@ -158,6 +158,35 @@ export function createContactTools ({ client, resolveIdOptional }) {
           : ''
         const engagement = `last opened: ${result.lastOpenDate || 'never'}, last clicked: ${result.lastClickDate || 'never'}, last received: ${result.lastReceiveDate || 'never'}`
         return textResult(`${result.email}${result.name ? ` (${result.name})` : ''} - tags: ${(result.tags || []).join(', ') || 'none'} - subscriber lists: ${lists}${customFieldsText} - ${engagement}`)
+      }
+    },
+    {
+      name: 'get_contact_activity',
+      config: {
+        title: 'Get contact activity',
+        description: 'Read-only. Shows what happened with one email address in this project, newest first: emails sent to it, opens, clicks (with the link), subscribes/unsubscribes/pauses and bounces/complaints, each with the email or subscriber list it belongs to. Test sends are left out.',
+        inputSchema: {
+          email: z.string(),
+          limit: z.number().optional().describe('Max events to return. Defaults to 10, capped at 200.'),
+          before: z.string().optional().describe('Only events before this time (ISO 8601) - pass the "before" value from the previous answer to see older events.')
+        }
+      },
+      handler: async (args) => {
+        const result = await client.get(`/contacts/${encodeURIComponent(args.email)}/activity`, { limit: args.limit, before: args.before })
+        if (result.items.length === 0) {
+          return textResult(`No activity found for ${args.email}${args.before ? ` before ${args.before}` : ''}.`)
+        }
+        const lines = result.items.map(item => {
+          const details = [
+            item.status,
+            item.link,
+            item.emailName ? `${item.emailType} "${item.emailName}"` : null,
+            item.subscriberListName ? `list "${item.subscriberListName}"` : null
+          ].filter(Boolean).join(', ')
+          return `${item.createdAt} ${item.type}${details ? ` - ${details}` : ''}`
+        })
+        const more = result.next ? `\n(older events exist - pass before=${result.next} to see them)` : ''
+        return textResult(`Activity for ${args.email}, newest first:\n${lines.join('\n')}${more}`)
       }
     },
     {
