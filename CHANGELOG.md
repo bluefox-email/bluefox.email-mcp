@@ -42,7 +42,7 @@ or making a param required, is a breaking change.
 ### Changed
 - `get_email` list mode takes `limit`/`skip`, says how many of the total it shows and how to get the next page, instead of stopping at the first 30 emails.
 - Automation triggers show the subscriber list's name next to its id.
-- `get_automation_stats` counts contacts removed with `exclude_automation_contacts` as excluded, not completed.
+- `get_automation_stats` says its completed count includes contacts removed with `exclude_automation_contacts`.
 - The merge tag guidance now lists every helper, including `FORMAT_DATE`, `FORMAT_PRICE` and `GT`/`GTE`/`LT`/`LTE`/`NEQ`.
 - Email and automation stats show how many sends SES Auto Validation skipped; recipient lists flag `validationFailed` and `get_email_recipients`/`get_automation_email_recipients` can filter by it.
 - `find_suppressed_contacts`/`delete_suppressed_contacts` accept reason `validation`.

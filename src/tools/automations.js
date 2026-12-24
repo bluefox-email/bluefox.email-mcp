@@ -781,7 +781,7 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
           const { contacts, totals, emails } = stats
           const lines = [
             `"${automation.name}" (id ${automation._id}) - status: ${automation.status}`,
-            `Contacts: ${contacts.total} total - ${contacts.active} active (running or waiting), ${contacts.completed} completed, ${contacts.excluded || 0} excluded, ${contacts.error} errored`
+            `Contacts: ${contacts.total} total - ${contacts.active} active (running or waiting), ${contacts.completed} completed (including contacts removed with exclude_automation_contacts), ${contacts.error} errored`
           ]
           if (emails.length === 0) {
             lines.push('No emails in this automation yet.')
@@ -834,7 +834,7 @@ Click tracking: ${email.trackClicks !== false ? 'on' : 'off'}${type === 'chamail
       {
         name: 'get_automation_stats',
         title: 'Get automation stats',
-        description: 'How many contacts have gone through the automation (active/completed/excluded/errored) plus sends/opens/clicks/bounces/complaints for each of its emails and in total. For which step contacts are at right now, use get_automation_step_counts/list_automation_step_contacts.',
+        description: 'How many contacts have gone through the automation (active/completed/errored) plus sends/opens/clicks/bounces/complaints for each of its emails and in total. For which step contacts are at right now, use get_automation_step_counts/list_automation_step_contacts.',
         fixed: { action: 'overview' },
         params: { ...automation, from: true, to: true }
       },

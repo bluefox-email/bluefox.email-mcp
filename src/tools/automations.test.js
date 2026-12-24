@@ -880,7 +880,7 @@ describe('get_automation_stats', () => {
     const automation = { ...baseAutomation, status: 'active', sequence: [{ _id: 'n1', type: 'send-email', emailId: 'e1' }] }
     client.get.mockImplementation(path => Promise.resolve(path.endsWith('/stats')
       ? {
-          contacts: { total: 10, active: 4, completed: 3, excluded: 2, error: 1 },
+          contacts: { total: 10, active: 4, completed: 5, error: 1 },
           totals: { opens: 6, clicks: 2, uniqueOpens: 5, uniqueClicks: 2, sent: 8, failed: 1, bounce: 1, complaint: 0, validation: 2 },
           emails: [{ emailId: 'e1', subject: 'Welcome', opens: 6, clicks: 2, uniqueOpens: 5, uniqueClicks: 2, sent: 8, failed: 1, bounce: 1, complaint: 0 }, { emailId: 'e9', ...zeroStats }]
         }
@@ -891,7 +891,7 @@ describe('get_automation_stats', () => {
     expect(client.get).toHaveBeenCalledWith('/automations/auto1/stats', { from: '2026-01-01', to: '2026-02-01' })
     const text = result.content[0].text
     expect(text).toContain('"Welcome flow" (id auto1) - status: active')
-    expect(text).toContain('Contacts: 10 total - 4 active (running or waiting), 3 completed, 2 excluded, 1 errored')
+    expect(text).toContain('Contacts: 10 total - 4 active (running or waiting), 5 completed (including contacts removed with exclude_automation_contacts), 1 errored')
     expect(text).toContain('All emails: 8 sent, 1 failed, 6 opens (5 unique), 2 clicks (2 unique), 1 bounced, 0 complaints, 2 skipped by SES validation')
     expect(text).toContain('- "Welcome" (emailId e1, Step 1: Send email (emailId e1)): 8 sent')
     expect(text).toContain('- "(no subject yet)" (emailId e9, not used by any step): 0 sent')
