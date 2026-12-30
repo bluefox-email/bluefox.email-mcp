@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "bluefox-email",
+  "displayName": "BlueFox Email",
+  "description": "Send email campaigns and transactional emails, and manage contacts, lists, segments and automations",
+  "author": {
+    "name": "BlueFox Email",
+    "url": "https://bluefox.email"
+  },
+  "homepage": "https://bluefox.email/mcp",
+  "repository": "https://github.com/bluefox-email/bluefox.email-mcp",
+  "license": "MIT",
+  "privacyPolicyUrl": "https://bluefox.email/privacy-policy",
+  "termsOfServiceUrl": "https://bluefox.email/terms-of-use",
+  "keywords": [
+    "email",
+    "email marketing",
+    "transactional email",
+    "amazon ses",
+    "newsletter",
+    "automation"
+  ]
+}
