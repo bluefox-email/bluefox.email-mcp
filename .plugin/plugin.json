@@ -2,6 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
   "name": "bluefox-email",
   "displayName": "BlueFox Email",
+  "version": "1.0.1",
   "description": "Send email campaigns and transactional emails, and manage contacts, lists, segments and automations",
   "author": {
     "name": "BlueFox Email",
